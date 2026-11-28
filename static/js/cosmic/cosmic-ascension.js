@@ -21,17 +21,18 @@ import { RenderPass } from '../../vendor/three-0.160/RenderPass.js';
 import { UnrealBloomPass } from '../../vendor/three-0.160/UnrealBloomPass.js';
 import { OutputPass } from '../../vendor/three-0.160/OutputPass.js';
 import { ShaderPass } from '../../vendor/three-0.160/ShaderPass.js';
-import { Score } from './cosmic-audio.js?v=26.7.7';
+import { Score } from './cosmic-audio.js?v=26.7.8';
 
 const ART = '/static/img/cosmic/';
-// 26.7.2: every shot lands on a cut or hit in the soundtrack, matched against the original video
-// (film time = soundtrack-file time − 0.8 s = original video time − 15.9 s).
-export const T = { fade: 0.8, reveal: 1.17, accel: 3.0, hyper: 4.63, hyperPeak: 6.0, sever: 6.63, emerge: 7.47, approach: 9.6, open: 10.53, enter: 11.27, command: 12.43, welcome: 12.89, name: 13.65, handover: 15.4, end: 16.2 };
-// the original video's cuts and the track's strongest hits inside our window — each one gets a light/camera punch
-export const HITS = [1.17, 1.33, 1.4, 4.63, 4.67, 4.77, 4.83, 6.63, 7.47, 7.6, 8.1, 8.23, 8.33, 8.57, 8.97, 9.17, 9.33, 9.73, 9.93, 10.17, 10.53, 10.83, 11.27, 11.33, 11.5, 11.7, 11.8, 11.87, 11.97, 12.07, 12.17, 12.27, 12.43, 12.89, 13.65, 14.53];
+// 26.7.8: the whole soundtrack (37 s) is used. Film time = soundtrack time = original video time + 0.99 s;
+// every shot starts on a cut in the original video, so picture and music move together.
+export const T = { fade: 0.8, reveal: 0.3, accel: 2.36, hyper: 4.39, hyperPeak: 5.6, emerge: 6.6, approach: 9.5, open: 11.9, enter: 12.62, command: 14.72, sunrise: 18.06, whiteFold: 21.52, sever: 23.52, ascend: 24.49, ring: 28.16, folded: 29.4, welcome: 29.8, name: 31.42, handover: 35.6, end: 37.0 };
+// the original video's cuts (each one a light/camera punch); the ascension tunnel cuts on the dense ones
+export const HITS = [2.36, 4.39, 6.6, 12.62, 14.72, 18.06, 18.22, 21.52, 21.66, 23.52, 23.92, 24.36, 24.49, 24.99, 25.12, 25.46, 25.86, 26.06, 26.22, 26.62, 26.82, 27.06, 27.42, 27.72, 28.16, 28.32, 28.49, 28.86, 29.16, 29.32, 29.4, 31.42];
+const CUTS = [24.49, 24.99, 25.46, 25.86, 26.22, 26.62, 27.06, 27.42, 27.72, 28.16];
 const pulseAt = (t) => { let p = 0; for (const h of HITS) { if (h > t) break; const d = t - h; if (d < 0.5) p = Math.max(p, Math.exp(-d / 0.11)); } return p; };
-export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png', 'band.jpg'];
-export const TRACK = '/static/audio/cosmic-ascension.mp3?v=1';   // the owner's soundtrack (rights confirmed by the owner)
+export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png', 'band.jpg', 'white.jpg', 'prism.jpg', 'folded.jpg'];
+export const TRACK = '/static/audio/cosmic-ascension-full.mp3?v=1';   // the owner's soundtrack (rights confirmed by the owner)
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -73,7 +74,8 @@ function pickQuality() {
 /* ───────────────────────────── overlay (DOM) ───────────────────────────── */
 const CSS = `
 #ca{position:fixed;inset:0;z-index:2147483000;background:#000;color:#e8ecf8;font-family:Inter,-apple-system,'Segoe UI',sans-serif;opacity:0;transition:opacity 1s cubic-bezier(.4,0,.2,1);user-select:none;-webkit-user-select:none;overflow:hidden}
-#ca.on{opacity:1} #ca.bye{opacity:0;transform:scale(1.07);filter:blur(10px);transition:opacity 1.1s ease,transform 1.2s cubic-bezier(.5,0,.2,1),filter 1.1s ease}
+#ca.on{opacity:1} #ca.bye{opacity:0;transform:scale(1.06);transition:opacity 1.1s ease,transform 1.2s cubic-bezier(.5,0,.2,1)}
+#ca{will-change:opacity,transform}
 #ca canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ca .bars:before,#ca .bars:after{content:'';position:absolute;left:0;right:0;height:9vh;background:#000;z-index:3;transition:transform 1.4s cubic-bezier(.6,0,.2,1)}
 #ca .bars:before{top:0} #ca .bars:after{bottom:0}
@@ -81,15 +83,17 @@ const CSS = `
 #ca .flash{position:absolute;inset:0;background:#eef4ff;opacity:0;z-index:4;pointer-events:none;transition:opacity .35s ease}
 #ca .title{position:absolute;left:0;right:0;bottom:calc(9vh + 26px);text-align:center;z-index:5;font:500 11px/1 Inter,sans-serif;letter-spacing:.6em;color:rgba(200,210,240,.0);transition:color 1.2s ease;text-indent:.6em}
 #ca .title.on{color:rgba(200,210,240,.55)}
-#ca .asc{position:absolute;left:0;right:0;top:74%;transform:translateY(-50%);text-align:center;z-index:5;font:600 clamp(14px,1.6vw,20px)/1 Inter,sans-serif;letter-spacing:1.1em;text-indent:1.1em;color:#fff;opacity:0;filter:blur(6px);transition:opacity .25s,filter .6s,letter-spacing 2.8s cubic-bezier(.2,.7,.2,1);text-shadow:0 0 18px rgba(160,180,255,.8),-2px 0 rgba(255,0,140,.5),2px 0 rgba(0,220,255,.5);pointer-events:none}
-#ca .asc.on{opacity:.92;filter:none;letter-spacing:1.4em}
+#ca .cap{position:absolute;left:50%;bottom:calc(9vh + 7vh);transform:translateX(-50%);text-align:center;z-index:5;padding:16px 70px 14px;opacity:0;pointer-events:none;background:radial-gradient(closest-side,rgba(10,12,20,.62),rgba(10,12,20,0));white-space:nowrap}
+#ca .cap b{display:block;font:500 clamp(15px,1.75vw,24px)/1 Inter,sans-serif;letter-spacing:.62em;text-indent:.62em;color:#fff;text-shadow:0 0 14px rgba(170,190,255,.55)}
+#ca .cap small{display:block;margin-top:9px;font:500 9px/1 Inter,sans-serif;letter-spacing:.4em;text-indent:.4em;color:rgba(220,226,245,.7)}
+#ca .ring{position:absolute;left:50%;top:50%;width:60vmin;height:60vmin;margin:-30vmin 0 0 -30vmin;border-radius:50%;z-index:4;pointer-events:none;opacity:0;background:conic-gradient(#ff2d55,#ff9f0a,#ffd60a,#30d158,#64d2ff,#0a84ff,#bf5af2,#ff2d55);-webkit-mask:radial-gradient(closest-side,transparent 78%,#000 82%,#000 92%,transparent 97%);mask:radial-gradient(closest-side,transparent 78%,#000 82%,#000 92%,transparent 97%);mix-blend-mode:screen;will-change:transform,opacity}
 #ca canvas.gl{z-index:2;pointer-events:none;image-rendering:pixelated}
-#ca .wel{position:absolute;left:50%;top:17%;transform:translateX(-50%);text-align:center;z-index:5;width:min(92vw,900px);pointer-events:none}
-#ca .wel .k{font:300 clamp(13px,1.5vw,18px)/1 Inter,sans-serif;letter-spacing:.7em;text-indent:.7em;color:#cfd8f4;opacity:0;filter:blur(8px);transform:translateY(10px);transition:all 1.4s cubic-bezier(.2,.7,.2,1)}
-#ca .wel .rule{width:0;height:1px;margin:22px auto;background:linear-gradient(90deg,transparent,rgba(190,205,255,.85),transparent);transition:width 1.6s cubic-bezier(.2,.7,.2,1) .2s}
-#ca .wel:before{content:'';position:absolute;left:-8%;right:-8%;top:-30%;bottom:-40%;background:radial-gradient(closest-side,rgba(2,4,14,.55),transparent);z-index:-1;opacity:0;transition:opacity 1.4s}
+#ca .wel{position:absolute;left:50%;top:auto;bottom:calc(6vh + 4vh);transform:translateX(-50%);text-align:center;z-index:5;width:min(94vw,980px);pointer-events:none}
+#ca .wel .k{font:400 clamp(10px,1.05vw,13px)/1 Inter,sans-serif;letter-spacing:.7em;text-indent:.7em;color:#cfd8f4;opacity:0;filter:blur(8px);transform:translateY(10px);transition:all 1.4s cubic-bezier(.2,.7,.2,1)}
+#ca .wel .rule{width:0;height:1px;margin:16px auto 14px;background:linear-gradient(90deg,transparent,rgba(190,205,255,.85),transparent);transition:width 1.6s cubic-bezier(.2,.7,.2,1) .2s}
+#ca .wel:before{content:'';position:absolute;left:-6%;right:-6%;top:-35%;bottom:-35%;background:radial-gradient(closest-side,rgba(8,10,18,.72),rgba(8,10,18,0));z-index:-1;opacity:0;transition:opacity 1.4s}
 #ca .wel.k1:before{opacity:1}
-#ca .wel .t{margin-top:14px;font:600 clamp(30px,5vw,66px)/1.05 Cinzel,'Trajan Pro',Georgia,serif;letter-spacing:.06em;color:#f4f7ff;opacity:0;transform:scale(1.03);transition:opacity 1.2s ease,transform 1.6s cubic-bezier(.2,.7,.2,1);text-shadow:0 0 2px rgba(255,255,255,.6),0 0 24px rgba(120,170,255,.55),0 2px 10px rgba(0,0,0,.6);-webkit-font-smoothing:antialiased}
+#ca .wel .t{margin-top:12px;font:500 clamp(24px,3.5vw,50px)/1.05 Inter,-apple-system,'Segoe UI',sans-serif;letter-spacing:.42em;text-indent:.42em;color:#f4f7ff;opacity:0;transform:scale(1.03);transition:opacity 1.2s ease,transform 1.6s cubic-bezier(.2,.7,.2,1);text-shadow:0 0 2px rgba(255,255,255,.6),0 0 24px rgba(120,170,255,.55),0 2px 10px rgba(0,0,0,.6);-webkit-font-smoothing:antialiased}
 #ca .wel.k1 .t{opacity:1;transform:none}
 #ca .wel .t{position:relative;white-space:nowrap}
 #ca .wel .t i{font-style:normal;display:inline-block}
@@ -97,8 +101,8 @@ const CSS = `
 #ca .wel .t .sh{position:absolute;top:-10%;bottom:-10%;left:-30%;width:9%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);mix-blend-mode:screen;opacity:0;pointer-events:none;filter:blur(2px)}
 #ca .wel .t .rg{position:absolute;left:50%;top:50%;width:46vmin;height:46vmin;margin:-23vmin 0 0 -23vmin;border-radius:50%;border:2px solid rgba(200,220,255,.8);box-shadow:0 0 30px rgba(140,170,255,.6),inset 0 0 30px rgba(140,170,255,.4);opacity:0;pointer-events:none;z-index:-1}
 #ca.driven .wel *,#ca.driven .wel:before{transition:none!important}
-#ca .wel .n{font:600 clamp(16px,2vw,26px)/1.1 Inter,sans-serif;letter-spacing:.22em;text-indent:.22em;color:#fff;opacity:0;transform:translateY(6px);transition:all 1.2s cubic-bezier(.2,.7,.2,1);text-shadow:0 1px 8px rgba(0,0,0,.7);word-break:break-word}
-#ca .wel .r{display:inline-block;margin-top:18px;font:600 11px/1 Inter,sans-serif;letter-spacing:.5em;text-indent:.5em;color:#d7dcf0;padding:9px 16px;border:1px solid rgba(200,210,255,.35);border-radius:2px;background:rgba(10,14,30,.35);opacity:0;transition:opacity 1.2s ease .5s;backdrop-filter:blur(6px)}
+#ca .wel .n{font:500 clamp(12px,1.3vw,17px)/1.1 Inter,sans-serif;letter-spacing:.32em;text-indent:.32em;color:#fff;opacity:0;transform:translateY(6px);transition:all 1.2s cubic-bezier(.2,.7,.2,1);text-shadow:0 1px 8px rgba(0,0,0,.7);word-break:break-word}
+#ca .wel .r{display:inline-block;margin-top:12px;font:600 11px/1 Inter,sans-serif;letter-spacing:.5em;text-indent:.5em;color:#d7dcf0;padding:9px 16px;border:1px solid rgba(200,210,255,.35);border-radius:2px;background:rgba(10,14,30,.35);opacity:0;transition:opacity 1.2s ease .5s;backdrop-filter:blur(6px)}
 #ca .wel.k1 .k{opacity:1;filter:none;transform:none} #ca .wel.k1 .rule{width:min(420px,60vw)}
 #ca .wel.k2 .n{opacity:1;transform:none} #ca .wel.k2 .r{opacity:1}
 #ca .ctl{position:absolute;right:18px;bottom:calc(9vh + 14px);z-index:6;display:flex;align-items:center;gap:8px;opacity:.55;transition:opacity .3s}
@@ -123,13 +127,13 @@ function store(k, v) { try { if (v === undefined) return localStorage.getItem(k)
 
 function buildOverlay(name, role) {
     if (!document.getElementById('ca-css')) { const s = document.createElement('style'); s.id = 'ca-css'; s.textContent = CSS; document.head.appendChild(s); }
-    if (!document.getElementById('ca-font')) { const l = document.createElement('link'); l.id = 'ca-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@600&display=swap'; document.head.appendChild(l); }
+    if (!document.getElementById('ca-font')) { const l = document.createElement('link'); l.id = 'ca-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap'; document.head.appendChild(l); }
     const el = document.createElement('div');
     el.id = 'ca'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Entering the Vault');
     el.innerHTML = `
       <div class="bars" aria-hidden="true"></div><div class="flash" aria-hidden="true"></div>
       <div class="title" aria-hidden="true">ZELPOPHAI VAULT · COSMIC ASCENSION</div>
-      <div class="asc" aria-hidden="true">ASCENSION</div>
+      <div class="cap" aria-hidden="true"><b></b><small></small></div><div class="ring" aria-hidden="true"></div>
       <div class="wel" aria-live="polite" aria-label="Welcome to the Zelpophai Vault, ${esc(name)}, ${esc(role)}"><div class="k">WELCOME TO THE</div><div class="t" aria-hidden="true">${'ZELPOPHAI VAULT'.split('').map((c) => `<i>${c === ' ' ? '&nbsp;' : c}</i>`).join('')}<span class="fl"></span><span class="sh"></span><span class="rg"></span></div><div class="rule"></div><div class="n">${esc(name)}</div><div class="r">${esc(role)}</div></div>
       <div class="ctl">
         <span class="hint" data-hint>Sound is off — tap the speaker</span>
@@ -192,7 +196,7 @@ function createFilm(canvas, Q, imgs) {
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 9000);
     const disposables = [];
     const tex = (img) => { if (!img) return null; const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.anisotropy = 4; disposables.push(t); return t; };
-    const [iNeb, iGal, iPlan, iStat, iCmd, iEmb, iBand] = imgs;
+    const [iNeb, iGal, iPlan, iStat, iCmd, iEmb, iBand, iWhite, iPrism, iFold] = imgs;
     const vh = (z) => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * z;   // visible height at distance z
 
     // deep-space backdrop that rides with the camera, with a slow drift
@@ -364,6 +368,32 @@ function createFilm(canvas, Q, imgs) {
         const W = Math.max(w, h * ia), H = W / ia;
         cmd.scale.set(W * scale, H * scale, 1);
     }
+    // 26.7.8: the folded finale, shot on real pictures — a white tesseract void, a rainbow prism tunnel,
+    // and the folded city with its ring of light — each a full-screen plate that the camera moves through
+    function plate(img, z) {
+        if (!img) return null;
+        const m = new THREE.MeshBasicMaterial({ map: tex(img), transparent: true, opacity: 0, depthWrite: false });
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); p.position.z = z; p.userData.ia = img.width / img.height; p.visible = false; camera.add(p); disposables.push(p.geometry, m);
+        return p;
+    }
+    function fit(p, scale, ox, oy) {
+        const z = -p.position.z, h = vh(z), w = h * camera.aspect, ia = p.userData.ia;
+        const W = Math.max(w, h * ia) * scale, H = W / ia;
+        p.scale.set(W, H, 1); p.position.x = (ox || 0) * w; p.position.y = (oy || 0) * h;
+    }
+    const pWhite = plate(iWhite, -58), pPrism = plate(iPrism, -57), pFold = plate(iFold, -56);
+    // a golden tesseract (a 4-D cube) of light, slowly turning through the fourth dimension
+    const TV = []; for (let i = 0; i < 16; i++) TV.push([i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1, i & 8 ? 1 : -1]);
+    const TE = []; for (let a = 0; a < 16; a++) for (let b = a + 1; b < 16; b++) { const d = a ^ b; if (d && !(d & (d - 1))) TE.push([a, b]); }
+    const tg = new THREE.BufferGeometry(), TP = new Float32Array(TE.length * 6); tg.setAttribute('position', new THREE.BufferAttribute(TP, 3));
+    const tm = new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const tess = new THREE.LineSegments(tg, tm); tess.position.z = -40; tess.frustumCulled = false; tess.visible = false; camera.add(tess); disposables.push(tg, tm);
+    function tesseract(t, size, cx, cy) {
+        const a = t * 0.45, b = t * 0.3, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+        const P = TV.map(([x, y, z, w]) => { const x1 = x * ca - w * sa, w1 = x * sa + w * ca, y1 = y * cb - w1 * sb, w2 = y * sb + w1 * cb; const k = 1 / (2.6 - w2); const z1 = z * Math.cos(t * 0.2) - x1 * Math.sin(t * 0.2), x2 = z * Math.sin(t * 0.2) + x1 * Math.cos(t * 0.2); return [x2 * k * size + cx, y1 * k * size + cy, z1 * k * size]; });
+        TE.forEach(([u, v], i) => { TP.set(P[u], i * 6); TP.set(P[v], i * 6 + 3); });
+        tg.attributes.position.needsUpdate = true;
+    }
 
     // post-processing: bloom for the light sources
     let composer = null, bloom = null, grade = null;
@@ -379,13 +409,28 @@ function createFilm(canvas, Q, imgs) {
         // 26.7.5: the film look — light shafts from the brightest source, a colour grade (deep teal-blue
         // shadows, warm highlights), slight lens fringing at the edges, vignette and fine film grain
         grade = new ShaderPass({
-            uniforms: { tDiffuse: { value: null }, uLight: { value: new THREE.Vector2(0.5, 0.5) }, uRays: { value: 0 }, uTime: { value: 0 }, uCA: { value: 0.0015 }, uGrain: { value: 0.035 }, uAspect: { value: camera.aspect } },
+            uniforms: { tDiffuse: { value: null }, uLight: { value: new THREE.Vector2(0.5, 0.5) }, uRays: { value: 0 }, uTime: { value: 0 }, uCA: { value: 0.0015 }, uGrain: { value: 0.035 }, uAspect: { value: camera.aspect }, uGlitch: { value: 0 }, uSeed: { value: 0 }, uHue: { value: 0 }, uPoster: { value: 0 }, uWhite: { value: 0 } },
             vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-            fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uLight; uniform float uRays; uniform float uTime; uniform float uCA; uniform float uGrain; uniform float uAspect; varying vec2 vUv;
+            fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uLight; uniform float uRays; uniform float uTime; uniform float uCA; uniform float uGrain; uniform float uAspect; uniform float uGlitch; uniform float uSeed; uniform float uHue; uniform float uPoster; uniform float uWhite; varying vec2 vUv;
+              vec3 hsv(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+              vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
               float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
               void main(){
-                vec2 dir = vUv - 0.5; float dist = length(dir * vec2(uAspect, 1.0));
-                vec3 col = vec3(texture2D(tDiffuse, vUv - dir * uCA * dist * 2.0).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + dir * uCA * dist * 2.0).b);
+                vec2 uv = vUv;
+                if (uGlitch > 0.001) {        // tear the frame into shifted horizontal slices (no read-back, all on the GPU)
+                  float band = floor(uv.y * 34.0 + uSeed * 7.0), r = h(vec2(band, floor(uSeed * 13.0)));
+                  if (r > 0.55) uv.x += (h(vec2(band, uSeed)) - 0.5) * 0.35 * uGlitch;
+                  uv.x = fract(uv.x);
+                }
+                vec2 dir = uv - 0.5; float dist = length(dir * vec2(uAspect, 1.0));
+                float ca = uCA + uGlitch * 0.012;
+                vec3 col = vec3(texture2D(tDiffuse, uv - dir * ca * dist * 2.0 - vec2(uGlitch * 0.008, 0.0)).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv + dir * ca * dist * 2.0 + vec2(uGlitch * 0.008, 0.0)).b);
+                if (uHue != 0.0) col = max(hueRot(col, uHue), 0.0);
+                if (uPoster > 0.001) {        // the psychedelic rainbow posterise from the original's big moments
+                  float lp = dot(col, vec3(0.299, 0.587, 0.114));
+                  vec3 rb = hsv(fract(lp * 3.0 + uTime * 0.8 + vUv.x * 0.5)) * (0.35 + lp * 0.9);
+                  col = mix(col, rb, uPoster);
+                }
                 if (uRays > 0.001) {
                   vec2 st = (vUv - uLight) / float(${Q.tier >= 2 ? 40 : 22}) * 0.9; vec2 p = vUv; float w = 1.0; vec3 acc = vec3(0.0);
                   for (int i = 0; i < ${Q.tier >= 2 ? 40 : 22}; i++) { p -= st; vec3 s = texture2D(tDiffuse, p).rgb; acc += max(s - 0.55, 0.0) * w; w *= 0.955; }
@@ -398,6 +443,7 @@ function createFilm(canvas, Q, imgs) {
                 col = col * col * (3.0 - 2.0 * col) * 0.35 + col * 0.65;          // gentle S-curve
                 col *= mix(1.0, smoothstep(1.25, 0.35, dist), 0.55);               // vignette
                 col += (h(vUv * 1024.0 + fract(uTime * 7.13)) - 0.5) * uGrain;     // film grain
+                col = mix(col, vec3(1.0), uWhite);
                 gl_FragColor = vec4(col, 1.0);
               }`,
         });
@@ -488,18 +534,51 @@ function createFilm(canvas, Q, imgs) {
         // command centre
         if (cmd) {
             const ck = span(t, T.command - 0.05, T.command + 0.9);
-            cmd.material.opacity = ease(ck);
-            fitCmd(lerp(1.12, 1.0, ease(span(t, T.command, T.end))));
-            cmd.position.y = lerp(-1.4, 0.6, ease(span(t, T.command, T.end)));
+            cmd.visible = t > T.command - 0.1 && t < T.whiteFold + 0.6;
+            cmd.material.opacity = ease(ck) * (1 - ease(span(t, T.whiteFold, T.whiteFold + 0.5)));
+            fitCmd(lerp(1.12, 1.0, ease(span(t, T.command, T.whiteFold))));
+            cmd.position.y = lerp(-1.4, 0.6, ease(span(t, T.command, T.whiteFold)));
             // the planet's top rim in the picture sits 11% above the middle
             sun.position.set(cmd.position.x, cmd.position.y + cmd.scale.y * 0.115, -59.5); streak.position.copy(sun.position); streak.position.z = -59.4;
-            const rise = ease(span(t, T.name - 0.25, T.name + 0.5)), glow = rise * (0.75 + 0.25 * Math.exp(-Math.max(0, t - T.name) * 1.6));
-            sunM.opacity = (t > T.command ? 1 : 0) * (0.08 * ease(span(t, T.welcome, T.name)) + glow * 0.75);
+            const inCmd = t > T.command && t < T.whiteFold ? 1 - span(t, T.whiteFold - 0.4, T.whiteFold) : 0;
+            const rise = ease(span(t, T.sunrise - 0.25, T.sunrise + 0.5)), glow = rise * (0.75 + 0.25 * Math.exp(-Math.max(0, t - T.sunrise) * 1.6));
+            sunM.opacity = inCmd * (0.08 * ease(span(t, T.command + 0.8, T.sunrise)) + glow * 0.75);
             sun.scale.setScalar(3 + rise * 7 + punch * 2);
-            const sk = Math.max(ease(span(t, T.welcome + 0.25, T.welcome + 1.0)) * 0.35, glow);
-            strM.opacity = (t > T.command ? 1 : 0) * sk * 0.9;
+            const sk = Math.max(ease(span(t, T.command + 1.0, T.command + 1.8)) * 0.35, glow);
+            strM.opacity = inCmd * sk * 0.9;
             streak.scale.set(18 + 95 * sk, 1.1 + 1.6 * glow, 1);
             sunAt.copy(sun.position).applyMatrix4(camera.matrixWorld).project(camera);
+        }
+        // the white tesseract void (and the SEVERED tear across it)
+        if (pWhite) {
+            pWhite.visible = t > T.whiteFold - 0.1 && t < T.ascend + 0.2;
+            pWhite.material.opacity = ease(span(t, T.whiteFold - 0.05, T.whiteFold + 0.45));
+            fit(pWhite, lerp(1.04, 1.22, span(t, T.whiteFold, T.ascend)), Math.sin(t * 0.4) * 0.02, 0);
+            pWhite.rotation.z = lerp(0.02, -0.05, span(t, T.whiteFold, T.ascend));
+        }
+        // ascension: the rainbow prism tunnel, cut on the beat — each cut jumps, flips and pushes in
+        let seg = 0, segK = 0;
+        if (pPrism) {
+            pPrism.visible = t > T.ascend - 0.05 && t < T.folded + 0.1;
+            for (let i = 0; i < CUTS.length; i++) if (t >= CUTS[i]) { seg = i; segK = span(t, CUTS[i], CUTS[i + 1] || T.folded); }
+            pPrism.material.opacity = t < T.folded - 0.15 ? 1 : 1 - span(t, T.folded - 0.15, T.folded);
+            fit(pPrism, 1.05 + ease(segK) * 0.55 + (t > T.ring ? span(t, T.ring, T.folded) * 1.5 : 0), 0, 0);
+            pPrism.rotation.z = (seg % 2 ? 0.12 : -0.08) + segK * (seg % 2 ? -0.1 : 0.1) + (t > T.ring ? t * 1.4 : 0);
+            pPrism.scale.x *= seg % 3 === 2 ? -1 : 1;
+        }
+        // the folded city: a slow drift down towards the ring of light, with the golden tesseract turning above it
+        if (pFold) {
+            pFold.visible = t > T.folded - 0.2;
+            pFold.material.opacity = ease(span(t, T.folded - 0.1, T.folded + 0.35));
+            const fk = span(t, T.folded, T.end);
+            fit(pFold, lerp(1.1, 1.0, ease(fk)), 0, lerp(0.05, 0.0, ease(fk)));
+            pFold.rotation.z = lerp(-0.03, 0, ease(fk));
+        }
+        tess.visible = (t > T.whiteFold && t < T.ascend) || t > T.folded;
+        if (tess.visible) {
+            const sz = vh(40) * (t > T.folded ? 0.2 : 0.26);
+            tesseract(t, sz, 0, t > T.folded ? vh(40) * 0.12 : 0);
+            tm.opacity = t > T.folded ? 0.85 * ease(span(t, T.folded + 0.3, T.folded + 1.4)) : 0.7 * ease(span(t, T.whiteFold + 0.4, T.whiteFold + 1.2)) * (1 - span(t, T.sever, T.ascend));
         }
         // camera: slow cinematic drift, a little roll and shake in hyperspace
         shake = hyperK * (t < T.emerge ? 1 : 0);
@@ -508,9 +587,9 @@ function createFilm(canvas, Q, imgs) {
         camera.rotation.y = Math.sin(t * 0.17) * 0.015;
         camera.fov = 58 + hyperK * 14 + (t > T.enter && t < T.command ? 10 * Math.sin(span(t, T.enter, T.command) * Math.PI) : 0) - punch * (t < T.command ? 4 : 1.5);
         camera.updateProjectionMatrix();
-        renderer.toneMappingExposure = 1.0 + (t > T.command ? 0.05 : 0) + punch * (t < T.command ? 0.35 : 0.12);
+        renderer.toneMappingExposure = (t > T.whiteFold ? 0.82 : 1.0) + (t > T.command && t < T.whiteFold ? 0.05 : 0) + punch * (t < T.command ? 0.35 : 0.12);
         if (bloom) {
-            bloom.strength = (t < T.accel ? 0.7 : t < T.emerge ? lerp(0.75, 1.2, hyperK) : t < T.enter ? 0.7 + 0.6 * span(t, T.open, T.enter) : t < T.command ? 1.3 : 0.45) + punch * (t < T.command ? 0.9 : 0.3);
+            bloom.strength = (t < T.accel ? 0.7 : t < T.emerge ? lerp(0.75, 1.2, hyperK) : t < T.enter ? 0.7 + 0.6 * span(t, T.open, T.enter) : t < T.command ? 1.3 : t < T.whiteFold ? 0.45 : t < T.ascend ? 0.18 : t < T.folded ? 0.22 : 0.2) + punch * (t < T.command ? 0.9 : t < T.whiteFold ? 0.3 : 0.15);
             bloom.radius = t < T.command ? 0.6 : 0.45;
             if (grade) {
                 // where the light shafts come from, and how strong they are, shot by shot
@@ -521,11 +600,25 @@ function createFilm(canvas, Q, imgs) {
                     lx = lightV.x * 0.5 + 0.5; ly = lightV.y * 0.5 + 0.5;
                     rays = 0.3 + 0.9 * span(t, T.approach, T.enter);
                 } else if (t >= T.enter && t < T.command) rays = 0.8;
-                else if (t >= T.command) { lx = sunAt.x * 0.5 + 0.5; ly = sunAt.y * 0.5 + 0.5; rays = 0.18 + 1.1 * ease(span(t, T.name - 0.2, T.name + 0.4)) * (0.6 + 0.4 * Math.exp(-Math.max(0, t - T.name) * 1.2)); }
+                else if (t >= T.command && t < T.whiteFold) { lx = sunAt.x * 0.5 + 0.5; ly = sunAt.y * 0.5 + 0.5; rays = 0.18 + 1.1 * ease(span(t, T.sunrise - 0.2, T.sunrise + 0.4)) * (0.6 + 0.4 * Math.exp(-Math.max(0, t - T.sunrise) * 1.2)); }
+                else if (t >= T.whiteFold && t < T.ascend) { lx = 0.55; ly = 0.6; rays = 0.25; }
+                else if (t >= T.ascend && t < T.folded) { lx = 0.5; ly = 0.5; rays = 0.3; }
+                else if (t >= T.folded) { lx = 0.5; ly = 0.22; rays = 0.1 + 0.35 * Math.exp(-Math.max(0, t - T.name) * 1.3) * (t > T.name ? 1 : 0); }
                 grade.uniforms.uLight.value.set(clamp(lx, -0.5, 1.5), clamp(ly, -0.5, 1.5));
                 grade.uniforms.uRays.value = rays + punch * 0.5;
                 grade.uniforms.uTime.value = t;
                 grade.uniforms.uCA.value = 0.0012 + hyperK * 0.004 + punch * 0.003;
+                // glitches: the SEVERED tear, and a short burst on every cut through the finale
+                let gl = 0;
+                if (t >= T.sever && t < T.ascend) gl = 0.55 + 0.45 * Math.abs(Math.sin(t * 23));
+                else if (t >= T.whiteFold - 0.1) for (const hh of HITS) { if (hh > t) break; if (hh >= T.whiteFold - 0.1 && t - hh < 0.12) gl = Math.max(gl, 1 - (t - hh) / 0.12); }
+                if (t >= T.ring && t < T.folded) gl = Math.max(gl, 0.35 + 0.35 * Math.sin(t * 17));
+                grade.uniforms.uGlitch.value = gl;
+                grade.uniforms.uSeed.value = Math.floor(t * 24) / 24;
+                grade.uniforms.uHue.value = t >= T.ascend && t < T.folded ? (t - T.ascend) * 2.2 : 0;
+                grade.uniforms.uPoster.value = t >= T.sever && t < T.ascend ? 0.75 * (0.6 + 0.4 * Math.sin(t * 9)) : t >= T.ring && t < T.folded ? 0.85 : 0;
+                // the white-out that carries us from the rainbow ring into the folded city
+                grade.uniforms.uWhite.value = t < T.folded ? 0.95 * ease(span(t, T.folded - 0.45, T.folded - 0.05)) : 0.95 * (1 - ease(span(t, T.folded, T.folded + 0.55)));
             }
             composer.render(dt);
         } else renderer.render(scene, camera);
@@ -542,6 +635,27 @@ function createFilm(canvas, Q, imgs) {
 
 /* ───────────────────────────── the player ───────────────────────────── */
 let active = null;
+// 26.7.8: build the whole film (renderer, shaders, every picture on the GPU) while the PIN is being
+// typed, a little at a time in idle moments — so pressing Enter starts it instantly, with no stutter.
+let prepared = null, preparing = null;
+export function prepare() {
+    if (prepared || preparing) return preparing || Promise.resolve();
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    const idle = () => new Promise((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 30)));
+    preparing = (async () => {
+        try {
+            const Q = pickQuality(); if (!Q) return;
+            const imgs = await preload();
+            await idle();
+            const cv = document.createElement('canvas');
+            const film = createFilm(cv, Q, imgs);
+            for (const t of [0.6, 5.0, 8.0, 12.9, 15.5, 19.0, 22.5, 24.0, 26.0, 28.7, 30.5, 32.5]) { await idle(); if (active) break; film.frame(t, 1 / 60); }
+            prepared = { Q, cv, film };
+        } catch (e) { console.warn('[cosmic] prepare failed', e); }
+        finally { preparing = null; }
+    })();
+    return preparing;
+}
 export function play(opts = {}) {
     if (active) return active;          // never two at once
     active = run(opts).finally(() => { active = null; });
@@ -555,7 +669,8 @@ async function run(opts) {
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = buildOverlay(name.toUpperCase(), role);
     const $ = (s) => el.querySelector(s);
-    const wel = $('.wel'), flash = $('.flash'), title = $('.title'), asc = $('.asc');
+    const wel = $('.wel'), flash = $('.flash'), title = $('.title'), capEl = $('.cap'), ringEl = $('.ring');
+    const drive = makeDrive(capEl, ringEl);
     const prevFocus = document.activeElement;
     try { prevFocus && prevFocus.blur && prevFocus.blur(); } catch (e) {}
 
@@ -587,7 +702,9 @@ async function run(opts) {
     requestAnimationFrame(() => el.classList.add('on'));     // the interface fades into darkness
     try { opts.onStart && opts.onStart(); } catch (e) {}
 
-    const Q = reduce ? null : pickQuality();
+    if (preparing) await Promise.race([preparing, new Promise((r) => setTimeout(r, 1500))]);
+    const pre = reduce ? null : prepared; prepared = null;
+    const Q = reduce ? null : pre ? pre.Q : pickQuality();
     const imgsP = preload();
     const start = performance.now() + T.fade * 1000;           // the film clock starts once we're black
     const clock = () => (performance.now() - start) / 1000;
@@ -601,22 +718,20 @@ async function run(opts) {
     const cue = (at, fn) => cues.push(setTimeout(() => { if (!done) fn(); }, Math.max(0, start - performance.now() + at * 1000)));
     cue(T.reveal + 0.3, () => title.classList.add('on'));
     cue(T.accel, () => title.classList.remove('on'));
-    cue(T.emerge + 0.1, () => asc.classList.add('on'));          // ASCENSION, as in the original
-    cue(T.open - 0.15, () => asc.classList.remove('on'));
     cue(T.command - 0.25, () => { flash.style.opacity = '0.45'; });   // a softer flash, so the detail isn't washed out
     cue(T.command + 0.05, () => { flash.style.opacity = '0'; el.classList.add('wide'); });
-    cue(T.welcome, () => wel.classList.add('k1'));
-    cue(T.name, () => wel.classList.add('k2'));
+    cue(T.command + 1.2, () => { try { opts.onMid && opts.onMid(); } catch (e) {} });   // a calm, still shot: a good moment for the page behind to get ready
     cue(T.handover, () => finish());
 
     let fallback = !Q;
     if (Q) {
         try {
-            const imgs = await Promise.race([imgsP, new Promise((r) => setTimeout(() => r(null), 6000))]) || await imgsP;
-            const cv = document.createElement('canvas'); el.insertBefore(cv, el.firstChild);
+            const imgs = pre ? null : (await Promise.race([imgsP, new Promise((r) => setTimeout(() => r(null), 6000))]) || await imgsP);
+            const cv = pre ? pre.cv : document.createElement('canvas'); el.insertBefore(cv, el.firstChild);
             const gcv = document.createElement('canvas'); gcv.className = 'gl'; cv.after(gcv);
             glitchFrame = makeGlitch(gcv);
-            film = createFilm(cv, Q, imgs);
+            film = pre ? pre.film : createFilm(cv, Q, imgs);
+            if (pre) film.resize();
             const onResize = () => film && film.resize();
             addEventListener('resize', onResize); cleanup.push(() => removeEventListener('resize', onResize));
             // adaptive quality: if the first second is slow, drop the resolution
@@ -628,8 +743,9 @@ async function run(opts) {
                 if (++frames < 90 && frames > 10 && dt > 0.034) slow++;
                 if (frames === 90 && slow > 40 && film.renderer.getPixelRatio() > 0.7) { film.renderer.setPixelRatio(Math.max(0.6, film.renderer.getPixelRatio() * 0.7)); film.resize(); }
                 const ft = Math.max(0, clock()); film.frame(ft, dt); window.__zvCineT = ft;
-                glitchFrame(ft, cv);
-                if (ft > T.command - 0.5) applyTitle(el, ft);
+                glitchFrame(ft);
+                if (ft > T.folded - 0.5) applyTitle(el, ft);
+                drive(ft);
             };
             el.classList.add('driven');
             raf = requestAnimationFrame(loop);
@@ -691,44 +807,45 @@ export function applyTitle(el, t) {
     r.style.opacity = ease(span(t, T.name + 0.6, T.name + 1.6));
 }
 
-// The "severed" moment (the soundtrack's sudden silence) and the hits after it: the picture is
-// torn into shifted slices and washed with a moving rainbow, like the original video.
+// Captions (in the style of the original's chapter cards) and the rainbow ring, driven by the film clock
+const CAPS = [[T.emerge + 0.25, T.open - 0.2, 'ZELPOPHAI STATION', 'ORBITAL VAULT · SECTOR ZP-01'], [T.command + 0.5, T.whiteFold - 0.25, 'COMMAND DECK', 'ALL SYSTEMS ONLINE'],
+    [T.whiteFold + 0.4, T.sever - 0.05, 'TESSERACT', 'FOUR DIMENSIONS · ONE VAULT'], [T.sever, T.ascend - 0.02, 'SEVERED', 'SIGNAL LOST · RE-ROUTING'], [T.ascend + 0.05, T.ring - 0.05, 'ASCENSION', 'THROUGH THE LIGHT']];
+function makeDrive(capEl, ringEl) {
+    let cur = -1; const b = capEl.querySelector('b'), sm = capEl.querySelector('small');
+    return function (t) {
+        let idx = -1, o = 0;
+        CAPS.forEach((c, i) => { if (t >= c[0] && t < c[1]) { idx = i; o = Math.min(span(t, c[0], c[0] + 0.3), 1 - span(t, c[1] - 0.25, c[1])); } });
+        if (idx !== cur) { cur = idx; if (idx >= 0) { b.textContent = CAPS[idx][2]; sm.textContent = CAPS[idx][3]; } }
+        capEl.style.opacity = idx >= 0 ? o : 0;
+        capEl.style.letterSpacing = idx >= 0 ? (span(t, CAPS[idx][0], CAPS[idx][1]) * 0.08) + 'em' : '0';
+        const rk = span(t, T.ring, T.folded);
+        ringEl.style.opacity = t >= T.ring && t < T.folded ? Math.sin(Math.PI * Math.min(1, rk * 1.3)) : 0;
+        ringEl.style.transform = `scale(${0.15 + ease(rk) * 3}) rotate(${t * 90}deg)`;
+    };
+}
+
+// Coloured pixel-block bars over the glitches (the tearing itself happens in the GPU grade pass;
+// this layer never reads the WebGL picture back, which used to stall the GPU and cause stutter).
 function makeGlitch(gcv) {
     const g = gcv.getContext('2d');
     let dirty = false, W = 0, H = 0;
-    const size = () => { W = gcv.width = Math.max(320, Math.round(innerWidth / 2)); H = gcv.height = Math.max(180, Math.round(innerHeight / 2)); };
+    const size = () => { W = gcv.width = Math.max(320, Math.round(innerWidth / 3)); H = gcv.height = Math.max(180, Math.round(innerHeight / 3)); };
     size(); addEventListener('resize', size);
-    const PAL = ['#ff2d55', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#0a84ff', '#bf5af2', '#ffffff'];
-    return function (t, src) {
-        const sever = t >= T.sever && t < T.emerge;
-        let burst = 0;
-        if (t > T.emerge && t < T.command) for (const h of HITS) { if (h > t) break; if (t - h < 0.09 && h > T.emerge) burst = 1 - (t - h) / 0.09; }
-        if (!sever && !burst) { if (dirty) { g.clearRect(0, 0, W, H); dirty = false; } return; }
-        dirty = true;
-        g.clearRect(0, 0, W, H);
-        const sw = src.width, sh = src.height;
-        if (sever) {
-            const k = (t - T.sever) / (T.emerge - T.sever);
-            try { g.drawImage(src, 0, 0, sw, sh, 0, 0, W, H); } catch (e) {}
-            for (let i = 0; i < 26; i++) {          // tear the frame into shifted strips
-                const y = Math.random() * H, h = 2 + Math.random() * H * 0.09, dx = (Math.random() - 0.5) * W * (0.15 + k * 0.4);
-                try { g.drawImage(src, 0, y / H * sh, sw, h / H * sh, dx, y, W, h); } catch (e) {}
-            }
-            const off = (t * 900) % W, gr = g.createLinearGradient(-W + off, 0, off + W, H);
-            PAL.slice(0, 7).forEach((c, i) => gr.addColorStop(i / 6, c));
-            g.globalCompositeOperation = 'color'; g.globalAlpha = 0.85; g.fillStyle = gr; g.fillRect(0, 0, W, H);
-            g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-            for (let i = 0; i < 90; i++) { g.fillStyle = PAL[i % PAL.length]; g.globalAlpha = 0.5 + Math.random() * 0.5; g.fillRect(Math.round(Math.random() * W / 3) * 3, Math.round(Math.random() * H / 2) * 2, 3 + Math.random() * W * 0.25, 1 + Math.random() * 5); }
-            g.globalAlpha = Math.min(0.85, k * k * 1.1); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);      // into the silence
-            g.globalAlpha = 1;
-        } else {
-            for (let i = 0; i < 9; i++) {
-                const y = Math.random() * H, h = 2 + Math.random() * H * 0.06, dx = (Math.random() - 0.5) * W * 0.12;
-                try { g.drawImage(src, 0, y / H * sh, sw, h / H * sh, dx, y, W, h); } catch (e) {}
-            }
-            g.globalCompositeOperation = 'color'; g.globalAlpha = 0.45 * burst; g.fillStyle = PAL[Math.floor(Math.random() * 7)]; g.fillRect(0, 0, W, H);
-            g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    const PAL = ['#ff2d55', '#ff9f0a', '#ffd60a', '#a3e635', '#30d158', '#64d2ff', '#0a84ff', '#bf5af2', '#f0abfc', '#ffffff'];
+    return function (t) {
+        let k = 0;
+        if (t >= T.sever && t < T.ascend) k = 0.8;
+        else if (t >= T.ring && t < T.folded) k = 0.6;
+        else if (t >= T.whiteFold - 0.1) for (const h of HITS) { if (h > t) break; if (h >= T.whiteFold - 0.1 && t - h < 0.09) k = Math.max(k, 0.7 * (1 - (t - h) / 0.09)); }
+        if (!k) { if (dirty) { g.clearRect(0, 0, W, H); dirty = false; } return; }
+        dirty = true; g.clearRect(0, 0, W, H);
+        const n = Math.round(70 * k), cy = H * (0.35 + Math.random() * 0.3);
+        for (let i = 0; i < n; i++) {
+            g.globalAlpha = 0.45 + Math.random() * 0.55; g.fillStyle = PAL[(Math.random() * PAL.length) | 0];
+            const y = cy + (Math.random() + Math.random() - 1) * H * 0.35;
+            g.fillRect(Math.round(Math.random() * W / 3) * 3, Math.round(y / 2) * 2, 3 + Math.pow(Math.random(), 2) * W * 0.3, [1, 2, 3, 5][(Math.random() * 4) | 0]);
         }
+        g.globalAlpha = 1;
     };
 }
 
@@ -736,15 +853,19 @@ function makeGlitch(gcv) {
 function stills(el, reduce, imgsP, start) {
     const at = (s) => Math.max(0, start - performance.now() + s * 1000);
     const layer = (f, z) => { const d = document.createElement('div'); d.className = 'fb'; d.style.backgroundImage = `url(${ART}${f})`; d.style.zIndex = z; el.insertBefore(d, el.firstChild); return d; };
+    const wel = el.querySelector('.wel');
     if (reduce) {
-        const c = layer('command.jpg', 1); c.style.transition = 'opacity .6s'; requestAnimationFrame(() => { c.style.opacity = '1'; });
-        el.querySelector('.wel').classList.add('k1', 'k2'); el.classList.add('wide');
+        const c = layer('folded.jpg', 1); c.style.transition = 'opacity .6s'; requestAnimationFrame(() => { c.style.opacity = '1'; });
+        wel.classList.add('k1', 'k2'); el.classList.add('wide');
+        wel.querySelectorAll('.t i').forEach((i) => { i.style.opacity = 1; });
         return;
     }
-    const n = layer('nebula.jpg', 0), s = layer('station.webp', 1), c = layer('command.jpg', 2);
-    s.style.backgroundSize = 'contain'; s.style.backgroundRepeat = 'no-repeat';
-    setTimeout(() => { n.style.opacity = '1'; n.style.transform = 'scale(1.15)'; }, at(T.reveal));
-    setTimeout(() => { n.style.transition = 'opacity .8s ease,transform 2.4s ease-in'; n.style.transform = 'scale(2.2)'; n.style.opacity = '0'; }, at(T.hyper));
-    setTimeout(() => { s.style.transform = 'scale(.7)'; s.style.opacity = '1'; s.style.transition = 'opacity 1s ease,transform 4s ease-in'; requestAnimationFrame(() => { s.style.transform = 'scale(2.6)'; }); }, at(T.emerge));
-    setTimeout(() => { s.style.opacity = '0'; c.style.opacity = '1'; c.style.transform = 'scale(1.04)'; }, at(T.command));
+    const seq = [['nebula.jpg', T.reveal, T.emerge], ['station.webp', T.emerge, T.enter], ['command.jpg', T.command, T.whiteFold], ['white.jpg', T.whiteFold, T.ascend], ['prism.jpg', T.ascend, T.folded], ['folded.jpg', T.folded, 99]];
+    seq.forEach(([f, a, b], k) => {
+        const d = layer(f, k); if (f === 'station.webp') { d.style.backgroundSize = 'contain'; d.style.backgroundRepeat = 'no-repeat'; }
+        setTimeout(() => { d.style.opacity = '1'; d.style.transform = 'scale(1.12)'; }, at(a));
+        if (b < 99) setTimeout(() => { d.style.opacity = '0'; }, at(b));
+    });
+    setTimeout(() => { wel.classList.add('k1'); wel.querySelectorAll('.t i').forEach((i) => { i.style.opacity = 1; }); }, at(T.welcome));
+    setTimeout(() => wel.classList.add('k2'), at(T.name));
 }

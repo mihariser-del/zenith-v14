@@ -15,7 +15,7 @@
 // swallowed while it runs, and the callers lock their PIN forms after a success.
 (function () {
     'use strict';
-    var MOD = '/static/js/cosmic/cosmic-ascension.js?v=26.7.7';
+    var MOD = '/static/js/cosmic/cosmic-ascension.js?v=26.7.8';
     var modP = null, playing = null;
     function load() {
         if (!modP) modP = import(MOD).catch(function (e) { modP = null; throw e; });
@@ -39,7 +39,7 @@
         });
     }
     window.VaultCutscene = {
-        preload: function () { return load().then(function (m) { return m.preload(); }).catch(function () {}); },
+        preload: function () { return load().then(function (m) { return m.prepare ? m.prepare() : m.preload(); }).catch(function () {}); },
         play: function (o) {
             o = o || {};
             if (playing) return playing;

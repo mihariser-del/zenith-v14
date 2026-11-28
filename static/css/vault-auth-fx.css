@@ -67,8 +67,8 @@ body.va-page .va-dots.bad { animation: vaShake .45s; }
 body.va-page .va-dots.bad .vault-pin-dot { border-color: #ef4444; background: #ef4444; box-shadow: 0 0 14px rgba(239, 68, 68, .8); }
 @keyframes vaShake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
 body.va-page .va-dots.ok .vault-pin-dot { background: #22c55e; border-color: #22c55e; box-shadow: 0 0 16px rgba(34, 197, 94, .9); }
-body.va-page.va-unlocking .vault-welcome-card { animation: vaOut .6s .25s ease-in forwards; }
-@keyframes vaOut { to { opacity: 0; transform: scale(1.06); filter: blur(6px); } }
+body.va-page.va-unlocking .vault-welcome-card { animation: vaOut .7s .1s ease-in forwards; backdrop-filter: none; -webkit-backdrop-filter: none; }
+@keyframes vaOut { to { opacity: 0; transform: scale(1.1); } }
 .va-foot { position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; z-index: 2; font-size: 11px; color: #5d6884; letter-spacing: .4px; pointer-events: none; }
 
 @media (max-width: 600px) {
@@ -109,9 +109,9 @@ body.va-page.va-unlocking .vault-welcome-card { animation: vaOut .6s .25s ease-i
 @media (max-width: 600px) { .lockscreen .lock-box { padding: 28px 20px 22px; margin-top: 40px; } }
 
 /* 26.7.7: smooth hand-overs — the PIN card flies away into the stars, and the dashboard eases in from a soft blur */
-.lockscreen .lock-box, .lockscreen .va-top { transition: transform .85s cubic-bezier(.6,0,.2,1), opacity .7s ease, filter .85s ease; }
-.lockscreen.leaving .lock-box { transform: scale(1.12); opacity: 0; filter: blur(12px); }
+.lockscreen .lock-box, .lockscreen .va-top { transition: transform .85s cubic-bezier(.6,0,.2,1), opacity .7s ease; will-change: transform, opacity; }
+.lockscreen.leaving .lock-box { transform: scale(1.14); opacity: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .lockscreen.leaving .va-top { opacity: 0; }
 #zv.zv-enter { animation: zvEnter 1.25s cubic-bezier(.2,.7,.2,1) both; }
-@keyframes zvEnter { from { opacity: 0; transform: scale(1.035); filter: blur(10px) brightness(1.3); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes zvEnter { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }   /* opacity + scale only: blurring the whole dashboard made it stutter */
 @media (prefers-reduced-motion: reduce) { #zv.zv-enter { animation-duration: .01s; } .lockscreen.leaving .lock-box { transition-duration: .01s; } }

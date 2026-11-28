@@ -170,7 +170,7 @@ export class Score {
         const src = a.createBufferSource(); src.buffer = buf;
         const g = a.createGain(); g.gain.value = 0.28;
         src.connect(g); g.connect(this.master);
-        const zero = t0 - 0.8, now = a.currentTime + 0.02;
+        const zero = t0, now = a.currentTime + 0.02;        // 26.7.8: film time 0 = the first note of the full track
         src.start(Math.max(now, zero), Math.max(0, now - zero));      // stay in sync even if it arrived late
         this.master.gain.setValueAtTime(1, t0 + this.T.handover); this.master.gain.linearRampToValueAtTime(0.0001, t0 + this.T.end + 0.3);
     }

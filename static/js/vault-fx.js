@@ -51,7 +51,9 @@
         (function frame(now) {
             requestAnimationFrame(frame);
             var dt = Math.min(.05, (now - last) / 1000); last = now;
-            if (document.hidden || cv.closest('[hidden]')) return;   // the /vault lock screen is hidden while you're in
+            if (document.hidden || cv.closest('[hidden]')) return;
+            var film = document.getElementById('ca');   // the Vault film covers us: stop drawing (it ran underneath the whole film before)
+            if (film && film.classList.contains('on') && (!warpAt || performance.now() - warpAt > 1600)) { ctx.clearRect(0, 0, W, H); return; }   // the /vault lock screen is hidden while you're in
             ctx.clearRect(0, 0, W, H);
             for (var i = 0; i < pts.length; i++) {
                 var p = pts[i];

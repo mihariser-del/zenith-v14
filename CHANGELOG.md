@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 26.7.8 — Full soundtrack, folded finale, smoother playback
+
+- 37 s film on the full track; white void, SEVERED, prism tunnel, rainbow ring, folded city finale (real images).
+- Lag fixes: pre-built film, no GPU read-back, paused background, dashboard drawn mid-film, no full-screen blurs.
+
 ## 26.7.7 — PIN sounds and smooth hand-overs
 
 - Per-digit sci-fi sounds; star-warp + card fly-away into the film; dissolve-and-focus into the dashboard.

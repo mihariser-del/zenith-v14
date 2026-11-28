@@ -33,7 +33,7 @@ export const HITS = [2.36, 4.39, 6.6, 12.62, 14.72, 18.06, 18.22, 21.52, 21.66, 
 const CUTS = [24.49, 24.99, 25.46, 25.86, 26.22, 26.62, 27.06, 27.42, 27.72, 28.16];
 const pulseAt = (t) => { let p = 0; for (const h of HITS) { if (h > t) break; const d = t - h; if (d < 0.5) p = Math.max(p, Math.exp(-d / 0.11)); } return p; };
 export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png', 'band.jpg', 'white.jpg', 'prism.jpg', 'folded.jpg', 'intro.jpg', 'shards.jpg', 'neon.jpg'];
-export const TRACK = '/static/audio/cosmic-ascension-full.mp3?v=1';   // the owner's soundtrack (rights confirmed by the owner)
+export const TRACK = '/static/audio/cosmic-ascension-full.mp3?v=2';   // the owner's soundtrack (rights confirmed by the owner)
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, k) => a + (b - a) * k;

@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.11
+
+- Muted the bleat at the start of the Vault soundtrack.
+
 ## 26.7.10 — Sunrise intro, live command deck, random ascension
 
 - Real orbital-sunrise intro; holographic command-deck HUD with real Vault data; randomised ascension cuts across three real images.

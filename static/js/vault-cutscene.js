@@ -15,7 +15,7 @@
 // swallowed while it runs, and the callers lock their PIN forms after a success.
 (function () {
     'use strict';
-    var MOD = '/static/js/cosmic/cosmic-ascension.js?v=26.7.10';
+    var MOD = '/static/js/cosmic/cosmic-ascension.js?v=26.7.11';
     var modP = null, playing = null;
     function load() {
         if (!modP) modP = import(MOD).catch(function (e) { modP = null; throw e; });

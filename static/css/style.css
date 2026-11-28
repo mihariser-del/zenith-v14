@@ -288,6 +288,9 @@ body.auth-page { display: block; }
 .att-spin { width: 12px; height: 12px; vertical-align: middle; margin-right: 5px; }
 .att-spin.chip { width: 11px; height: 11px; margin-right: 2px; }
 .snd-spin { width: 12px; height: 12px; flex-shrink: 0; }
+/* 26.7.3: while files upload the send button shows just a centred spinner, not a spinner squeezed beside the arrow */
+#send-btn.busy svg { display: none !important; }
+#send-btn.busy .snd-spin { width: 18px; height: 18px; margin: 0; border-width: 2.5px; border-color: rgba(255,255,255,.3); border-top-color: #fff; }
 .att-spin-overlay { position: absolute; inset: 0; border-radius: 12px; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
 .att-spin-overlay .att-spin { width: 18px; height: 18px; border-width: 3px; margin: 0; border-color: rgba(255,255,255,.3); border-top-color: #7df0ff; }
 .file-pill.uploading { opacity: .75; }

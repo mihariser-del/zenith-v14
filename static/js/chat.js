@@ -2085,13 +2085,14 @@ const Chat = {
             this._sending = true;
             const spin = document.createElement('span');
             spin.className = 'snd-spin';
-            if (sendSlot) { sendSlot.disabled = true; sendSlot.prepend(spin); }
+            if (sendSlot) { sendSlot.disabled = true; sendSlot.classList.add('busy'); sendSlot.setAttribute('aria-busy', 'true'); sendSlot.prepend(spin); }
             try {
                 for (const att of this.attachments) {
                     att.uploading = true;
                     this.renderAtts();
                     try {
-                        const uploaded = await this.uploadToServer(att);
+                        // never leave the send button spinning forever if an upload stalls
+                        const uploaded = await Promise.race([this.uploadToServer(att), new Promise((_, rej) => setTimeout(() => rej(new Error(`"${att.name}" took too long to upload — message not sent`)), 180000))]);
                         if (!uploaded || !uploaded.id) throw new Error(`"${att.name}" could not be uploaded — message not sent`);
                         uploadedFiles.push(uploaded);
                         // Binary attachments (pdf/docx/xlsx/pptx/audio/video/code) aren't readable
@@ -2121,7 +2122,7 @@ const Chat = {
                 return;
             } finally {
                 this._sending = false;
-                if (sendSlot) { sendSlot.disabled = false; spin.remove(); }
+                if (sendSlot) { sendSlot.disabled = false; sendSlot.classList.remove('busy'); sendSlot.removeAttribute('aria-busy'); spin.remove(); }
             }
         }
         const sendImages = this.attachments.filter(a => a.type === 'image').map(a => a.data);

@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.3
+
+- Send button: centred upload spinner (arrow hidden while busy); 180 s upload timeout.
+
 ## 26.7.2 — Picture synced to the soundtrack
 
 - Shot timings and beat punches taken from the original video's cuts and the track's hits; severed-glitch moment over the silence; ASCENSION caption.

@@ -88,12 +88,14 @@ const VA = {
         $('va-err').textContent = '';
         this._pin.push(k);
         this._render();
+        if (window.VSFX) VSFX.key(this._pin.length - 1);      // a sci-fi chirp per digit, rising as the PIN fills
         if (window.VAFX) VAFX.burst();
         if (this._pin.length === 4) setTimeout(() => this._submit(), 130);
     },
 
     _del() {
         if (this._busy) return;
+        if (this._pin.length && window.VSFX) VSFX.del();
         this._pin.pop();
         this._render();
     },
@@ -112,6 +114,7 @@ const VA = {
                 $('va-err').textContent = e.message || 'Wrong PIN — try again';
                 const d = $('va-dots'); if (d) { d.classList.remove('bad'); void d.offsetWidth; d.classList.add('bad'); }
                 if (window.VAFX) VAFX.burst('239,68,68');
+                if (window.VSFX) VSFX.bad();
                 await new Promise(res => setTimeout(res, 450));
                 if (d) d.classList.remove('bad');
                 this._pin = [];
@@ -167,7 +170,8 @@ const VA = {
         this._done = true;
         const d = $('va-dots'); if (d) d.classList.add('ok');
         $('va-sub').textContent = 'Unlocked — opening the Vault…';
-        if (window.VAFX) VAFX.burst('34,197,94');
+        if (window.VAFX) { VAFX.burst('34,197,94'); VAFX.warp && VAFX.warp(); }
+        if (window.VSFX) VSFX.ok();
         document.body.classList.add('va-unlocking');
         // 26.7: Cosmic Ascension. It only ever starts here, after the server accepted the PIN and
         // handed back a token (stored above). It keeps its last frame (hold) while we move on to
@@ -176,7 +180,8 @@ const VA = {
         let went = false;
         const go = () => { if (went) return; went = true; try { sessionStorage.setItem('zv_arrive', JSON.stringify({ n: u.username || '', r: u.role === 'owner' ? 'OWNER' : 'ADMIN' })); } catch (e) {} window.location.replace('/vault?arrive=1'); };
         if (window.VaultCutscene) {
-            VaultCutscene.play({ name: u.username, role: u.role === 'owner' ? 'OWNER' : 'ADMIN', hold: true }).then(go, go);
+            // let the stars rush outwards and the card fly away for a moment, then dissolve into the film
+            setTimeout(() => VaultCutscene.play({ name: u.username, role: u.role === 'owner' ? 'OWNER' : 'ADMIN', hold: true }).then(go, go), 550);
             setTimeout(go, 40000);          // never get stuck if something goes badly wrong
         } else setTimeout(go, 750);
     },

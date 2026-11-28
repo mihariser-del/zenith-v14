@@ -33,9 +33,12 @@
     if (history.replaceState && /[?&]arrive=1/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
     if (!a || a.hidden) return;
     if (!ok) { a.hidden = true; document.documentElement.classList.remove('zv-arrive'); return; }
-    a.classList.add('out');
+    a.classList.add('out'); enterDash();
     setTimeout(() => { a.hidden = true; document.documentElement.classList.remove('zv-arrive'); }, 900);
   }
+  // 26.7.7: the dashboard eases in (from a soft blur) as the film's last frame dissolves towards you
+  function enterDash() { const z = $('zv'); if (!z) return; z.classList.remove('zv-enter'); void z.offsetWidth; z.classList.add('zv-enter'); setTimeout(() => z.classList.remove('zv-enter'), 1400); }
+  window.addEventListener('vault-cine-exit', enterDash);
   function lock() {
     if (unlockWait) return unlockWait;
     arrival(false);
@@ -57,6 +60,7 @@
           if (!r.ok || !d.token) throw new Error(d.detail || 'Wrong PIN');
           setToken(d.token); ok = true;
         } catch (e) {
+          if (window.VSFX) VSFX.bad();
           $('pin-err').textContent = e.message; $('pin').select();
           const box = document.querySelector('#lockscreen .lock-box'); if (box) { box.classList.remove('bad'); void box.offsetWidth; box.classList.add('bad'); }
           busy = false; $('pin-go').disabled = false;
@@ -65,16 +69,25 @@
         // The server has accepted the PIN. Only now does the film start; it decides nothing.
         const box = document.querySelector('#lockscreen .lock-box'); if (box) box.classList.add('ok');
         $('pin').disabled = true; $('pin').blur();
-        const open = () => { $('lockscreen').hidden = true; if (box) box.classList.remove('ok'); $('pin-go').disabled = false; busy = false; unlockWait = null; resolve(); };
+        if (window.VSFX) VSFX.ok();
+        if (window.VAFX && VAFX.warp) VAFX.warp();
+        $('lockscreen').classList.add('leaving');            // the card flies away as the stars rush outwards
+        const open = () => { $('lockscreen').hidden = true; $('lockscreen').classList.remove('leaving'); if (box) box.classList.remove('ok'); $('pin-go').disabled = false; busy = false; unlockWait = null; resolve(); };
         if (window.VaultCutscene) {
           const me = S.me || {};
           let opened = false; const openOnce = () => { if (!opened) { opened = true; open(); } };
           // the dashboard loads behind the film once the screen is dark, and is there when it fades away
-          VaultCutscene.play({ name: me.username || '', role: me.role === 'owner' || S.owner ? 'OWNER' : 'ADMIN', onBlack: openOnce }).then(openOnce, openOnce);
+          setTimeout(() => VaultCutscene.play({ name: me.username || '', role: me.role === 'owner' || S.owner ? 'OWNER' : 'ADMIN', onBlack: openOnce }).then(openOnce, openOnce), 550);
         } else open();
       };
       $('pin-go').onclick = go;
       $('pin').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+      let prevLen = 0;
+      $('pin').oninput = () => {                       // a sci-fi chirp for each digit
+        const v = $('pin').value.replace(/\D/g, ''); if (v !== $('pin').value) $('pin').value = v;
+        if (window.VSFX) { if (v.length > prevLen) VSFX.key(v.length - 1); else if (v.length < prevLen) VSFX.del(); }
+        prevLen = v.length;
+      };
     });
     return unlockWait;
   }

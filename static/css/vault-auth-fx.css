@@ -107,3 +107,11 @@ body.va-page.va-unlocking .vault-welcome-card { animation: vaOut .6s .25s ease-i
 .lockscreen .lock-box.bad input { border-color: #ef4444 !important; box-shadow: 0 0 0 4px rgba(239, 68, 68, .2); }
 .lockscreen .lock-box.ok input { border-color: #22c55e !important; box-shadow: 0 0 0 4px rgba(34, 197, 94, .25); }
 @media (max-width: 600px) { .lockscreen .lock-box { padding: 28px 20px 22px; margin-top: 40px; } }
+
+/* 26.7.7: smooth hand-overs — the PIN card flies away into the stars, and the dashboard eases in from a soft blur */
+.lockscreen .lock-box, .lockscreen .va-top { transition: transform .85s cubic-bezier(.6,0,.2,1), opacity .7s ease, filter .85s ease; }
+.lockscreen.leaving .lock-box { transform: scale(1.12); opacity: 0; filter: blur(12px); }
+.lockscreen.leaving .va-top { opacity: 0; }
+#zv.zv-enter { animation: zvEnter 1.25s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes zvEnter { from { opacity: 0; transform: scale(1.035); filter: blur(10px) brightness(1.3); } to { opacity: 1; transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { #zv.zv-enter { animation-duration: .01s; } .lockscreen.leaving .lock-box { transition-duration: .01s; } }

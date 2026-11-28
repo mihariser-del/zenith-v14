@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.7 — PIN sounds and smooth hand-overs
+
+- Per-digit sci-fi sounds; star-warp + card fly-away into the film; dissolve-and-focus into the dashboard.
+
 ## 26.7.6 — Epic opening for the final shot
 
 - Letter-by-letter title reveal, flare, shockwave, shine, sunrise with light shafts; grade clamp fix.

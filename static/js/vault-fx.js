@@ -44,6 +44,9 @@
                 sparks.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, c: color || (Math.random() < .5 ? '96,165,250' : '192,132,252') });
             }
         };
+        // 26.7.7: on a correct PIN the stars rush outwards — the first moment of the jump into the film
+        var warpAt = 0;
+        VAFX.warp = function () { warpAt = performance.now(); };
         var last = performance.now();
         (function frame(now) {
             requestAnimationFrame(frame);
@@ -56,15 +59,19 @@
                 if (md < 180 && md > 1) { p.vx += mdx / md * 14 * dt; p.vy += mdy / md * 14 * dt; }
                 p.vx *= Math.pow(.6, dt); p.vy *= Math.pow(.6, dt);
                 p.vx += (Math.random() - .5) * 6 * dt; p.vy += (Math.random() - .5) * 6 * dt;
-                p.x += (p.vx + 4) * dt; p.y += p.vy * dt;
+                var wk = warpAt ? Math.min(1, (performance.now() - warpAt) / 1100) : 0;
+                if (wk > 0) { var ox = p.x - W / 2, oy = p.y - H / 2, od = Math.sqrt(ox * ox + oy * oy) || 1, sp = (60 + od * 2.2) * wk * wk * 9; p.px = p.x; p.py = p.y; p.x += ox / od * sp * dt; p.y += oy / od * sp * dt; if (p.x < -40 || p.x > W + 40 || p.y < -40 || p.y > H + 40) { p.x = W / 2 + (Math.random() - .5) * 80; p.y = H / 2 + (Math.random() - .5) * 60; p.px = p.x; p.py = p.y; } }
+                else { p.x += (p.vx + 4) * dt; p.y += p.vy * dt; }
                 if (p.x < -10) p.x = W + 10; if (p.x > W + 10) p.x = -10; if (p.y < -10) p.y = H + 10; if (p.y > H + 10) p.y = -10;
                 p.tw += dt * 2;
                 var al = .35 + .45 * (0.5 + 0.5 * Math.sin(p.tw));
                 ctx.fillStyle = 'hsla(' + p.hue + ',90%,80%,' + al + ')';
-                ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+                if (wk > 0.05 && p.px !== undefined) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = p.r * (1 + wk); ctx.beginPath(); ctx.moveTo(p.px - (p.x - p.px) * 2, p.py - (p.y - p.py) * 2); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+                else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
             }
             // link stars near each other and near the pointer
             ctx.lineWidth = .7;
+            if (!warpAt)
             for (var a = 0; a < pts.length; a++) for (var b = a + 1; b < pts.length; b++) {
                 var dx = pts[a].x - pts[b].x, dy = pts[a].y - pts[b].y, d2 = dx * dx + dy * dy;
                 if (d2 > 13000) continue;

@@ -21,7 +21,7 @@ import { RenderPass } from '../../vendor/three-0.160/RenderPass.js';
 import { UnrealBloomPass } from '../../vendor/three-0.160/UnrealBloomPass.js';
 import { OutputPass } from '../../vendor/three-0.160/OutputPass.js';
 import { ShaderPass } from '../../vendor/three-0.160/ShaderPass.js';
-import { Score } from './cosmic-audio.js?v=26.7.6';
+import { Score } from './cosmic-audio.js?v=26.7.7';
 
 const ART = '/static/img/cosmic/';
 // 26.7.2: every shot lands on a cut or hit in the soundtrack, matched against the original video
@@ -72,8 +72,8 @@ function pickQuality() {
 
 /* ───────────────────────────── overlay (DOM) ───────────────────────────── */
 const CSS = `
-#ca{position:fixed;inset:0;z-index:2147483000;background:#000;color:#e8ecf8;font-family:Inter,-apple-system,'Segoe UI',sans-serif;opacity:0;transition:opacity .8s ease;user-select:none;-webkit-user-select:none;overflow:hidden}
-#ca.on{opacity:1} #ca.bye{opacity:0;transition:opacity .8s ease}
+#ca{position:fixed;inset:0;z-index:2147483000;background:#000;color:#e8ecf8;font-family:Inter,-apple-system,'Segoe UI',sans-serif;opacity:0;transition:opacity 1s cubic-bezier(.4,0,.2,1);user-select:none;-webkit-user-select:none;overflow:hidden}
+#ca.on{opacity:1} #ca.bye{opacity:0;transform:scale(1.07);filter:blur(10px);transition:opacity 1.1s ease,transform 1.2s cubic-bezier(.5,0,.2,1),filter 1.1s ease}
 #ca canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ca .bars:before,#ca .bars:after{content:'';position:absolute;left:0;right:0;height:9vh;background:#000;z-index:3;transition:transform 1.4s cubic-bezier(.6,0,.2,1)}
 #ca .bars:before{top:0} #ca .bars:after{bottom:0}
@@ -647,6 +647,7 @@ async function run(opts) {
         score.fadeOut(skipped ? 0.35 : 0.9);
         if (hold) { resolveEnd({ skipped }); return; }          // caller navigates; the last frame stays up
         el.classList.add('bye');
+        try { window.dispatchEvent(new Event('vault-cine-exit')); } catch (e) {}   // the dashboard eases in underneath
         setTimeout(() => {
             cancelAnimationFrame(raf);
             cleanup.forEach((f) => { try { f(); } catch (e) {} });
@@ -655,7 +656,7 @@ async function run(opts) {
             try { if (entered && document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
             el.remove();
             resolveEnd({ skipped });
-        }, 850);
+        }, 1150);
     }
     if (reduce) cue(3.2, () => finish());
     return ended;

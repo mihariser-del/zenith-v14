@@ -47,10 +47,11 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.6"
+VERSION = "26.7.7"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    "26.7.7 Vault entrance: each PIN digit now makes a short sci-fi chirp that rises in pitch as the PIN fills (with a soft blip for delete, a bright confirm when it's right and a low buzz when it's wrong). When the PIN is accepted the stars rush outwards and the card flies away into them as the film dissolves in, and at the end the film's last frame drifts towards you and melts away while the Vault dashboard eases into focus. The digit sounds follow the film's mute and volume setting",
     "26.7.6 The Vault film now ends on an epic opening: in the command centre the title ZELPOPHAI VAULT assembles letter by letter out of light from the centre outwards while a lens flare draws across it; then, on the music's swell, the sun rises over the planet in the window with light shafts pouring through, a shockwave and a shine roll across the title, and your name and role settle in beneath it",
     "26.7.5 The Vault entrance film looks far more cinematic: a glittering golden galactic band and drifting golden dust that blurs out of focus as it passes the camera, light shafts streaming from the brightest light (the hyperspace core, the station's glowing entrance, the tunnel), a film-style colour grade with deep blue shadows and warm highlights, subtle lens fringing, vignette and fine film grain, a softer flash so detail isn't washed out, and a crisp ZELPOPHAI VAULT title in a classic cinematic typeface on the final shot",
     "26.7.4 Fixed: Zelpophai sometimes told people with unlimited videos (like the Owner and staff) that video wasn't available on their plan. It now knows they can make videos with no daily limit",
@@ -228,6 +229,7 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    "26.7.7 Owner: static/js/vault-sfx.js (VSFX.key/del/ok/bad, Web Audio, honours zv_cine_mute/zv_cine_vol) on vault-auth and the /vault lock screen; VAFX.warp() radial star rush; film starts 550 ms after success; #ca fade-in 1 s, exit = scale/blur dissolve + window event vault-cine-exit → #zv.zv-enter; arrival frame exits the same way",
     "26.7.6 Owner: cosmic-ascension.js applyTitle(el, t) drives the final shot from the film clock (per-letter centre-out reveal, .fl anamorphic flare, .sh shine, .rg shockwave, name/role); #ca.driven disables CSS transitions while the WebGL loop runs (class cues remain for the still fallback). Sun + streak sprites at the planet rim with grade light shafts aimed at it; grade clamps colour before the S-curve (fixed dark cores on very bright light)",
     "26.7.5 Owner: cosmic-ascension.js — band.jpg additive parallax layer (renderOrder behind planet), golden bokeh dust Points with depth-of-field disc shader (1600/800/300 by tier), grade ShaderPass after OutputPass (radial light shafts 40/22 samples toward a per-shot light position, colour grade, CA, vignette, grain); Cinzel title; command flash 0.9→0.45. Arrival frame on /vault matches",
     "26.7.4 Owner: tools_prompt video line treated limit None (unlimited) as falsy → \"NOT available on their plan\". Now None → \"available, with no daily limit\"; video_allowance() also reports enabled so a server-wide switch-off is described as temporary",

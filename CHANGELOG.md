@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.9
+
+- Clean warp streaks; less washed-out finale shots; dip-to-black page hand-over.
+
 ## 26.7.8 — Full soundtrack, folded finale, smoother playback
 
 - 37 s film on the full track; white void, SEVERED, prism tunnel, rainbow ring, folded city finale (real images).

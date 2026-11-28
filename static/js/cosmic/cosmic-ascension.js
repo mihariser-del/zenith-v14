@@ -21,7 +21,7 @@ import { RenderPass } from '../../vendor/three-0.160/RenderPass.js';
 import { UnrealBloomPass } from '../../vendor/three-0.160/UnrealBloomPass.js';
 import { OutputPass } from '../../vendor/three-0.160/OutputPass.js';
 import { ShaderPass } from '../../vendor/three-0.160/ShaderPass.js';
-import { Score } from './cosmic-audio.js?v=26.7.8';
+import { Score } from './cosmic-audio.js?v=26.7.9';
 
 const ART = '/static/img/cosmic/';
 // 26.7.8: the whole soundtrack (37 s) is used. Film time = soundtrack time = original video time + 0.99 s;
@@ -113,6 +113,7 @@ const CSS = `
 #ca .ctl input[type=range]{width:86px;accent-color:#b9c4ff}
 #ca .ctl .hint{font:500 11px/1 Inter,sans-serif;color:#c6cdea;letter-spacing:.06em;margin-right:4px;opacity:0;transition:opacity .4s}
 #ca .ctl .hint.on{opacity:1}
+#ca .black{position:absolute;inset:0;background:#000;z-index:20;opacity:0;pointer-events:none;transition:opacity .85s ease}
 #ca .fb{position:absolute;inset:-4%;background-position:center;background-size:cover;opacity:0;transition:opacity 1.2s ease,transform 6s ease-out}
 @media (max-width:600px){#ca .ctl input[type=range]{display:none}#ca .bars:before,#ca .bars:after{height:6vh}}
 @media (prefers-reduced-motion:reduce){#ca .wel *{transition-duration:.01s!important}}
@@ -131,7 +132,7 @@ function buildOverlay(name, role) {
     const el = document.createElement('div');
     el.id = 'ca'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Entering the Vault');
     el.innerHTML = `
-      <div class="bars" aria-hidden="true"></div><div class="flash" aria-hidden="true"></div>
+      <div class="black" aria-hidden="true"></div><div class="bars" aria-hidden="true"></div><div class="flash" aria-hidden="true"></div>
       <div class="title" aria-hidden="true">ZELPOPHAI VAULT · COSMIC ASCENSION</div>
       <div class="cap" aria-hidden="true"><b></b><small></small></div><div class="ring" aria-hidden="true"></div>
       <div class="wel" aria-live="polite" aria-label="Welcome to the Zelpophai Vault, ${esc(name)}, ${esc(role)}"><div class="k">WELCOME TO THE</div><div class="t" aria-hidden="true">${'ZELPOPHAI VAULT'.split('').map((c) => `<i>${c === ' ' ? '&nbsp;' : c}</i>`).join('')}<span class="fl"></span><span class="sh"></span><span class="rg"></span></div><div class="rule"></div><div class="n">${esc(name)}</div><div class="r">${esc(role)}</div></div>
@@ -587,7 +588,7 @@ function createFilm(canvas, Q, imgs) {
         camera.rotation.y = Math.sin(t * 0.17) * 0.015;
         camera.fov = 58 + hyperK * 14 + (t > T.enter && t < T.command ? 10 * Math.sin(span(t, T.enter, T.command) * Math.PI) : 0) - punch * (t < T.command ? 4 : 1.5);
         camera.updateProjectionMatrix();
-        renderer.toneMappingExposure = (t > T.whiteFold ? 0.82 : 1.0) + (t > T.command && t < T.whiteFold ? 0.05 : 0) + punch * (t < T.command ? 0.35 : 0.12);
+        renderer.toneMappingExposure = (t > T.folded ? 0.82 : t > T.ascend ? 0.66 : t > T.whiteFold ? 0.74 : 1.0) + (t > T.command && t < T.whiteFold ? 0.05 : 0) + punch * (t < T.command ? 0.35 : 0.12);
         if (bloom) {
             bloom.strength = (t < T.accel ? 0.7 : t < T.emerge ? lerp(0.75, 1.2, hyperK) : t < T.enter ? 0.7 + 0.6 * span(t, T.open, T.enter) : t < T.command ? 1.3 : t < T.whiteFold ? 0.45 : t < T.ascend ? 0.18 : t < T.folded ? 0.22 : 0.2) + punch * (t < T.command ? 0.9 : t < T.whiteFold ? 0.3 : 0.15);
             bloom.radius = t < T.command ? 0.6 : 0.45;
@@ -761,7 +762,8 @@ async function run(opts) {
         cues.forEach(clearTimeout);
         document.removeEventListener('keydown', onKey, true);
         score.fadeOut(skipped ? 0.35 : 0.9);
-        if (hold) { resolveEnd({ skipped }); return; }          // caller navigates; the last frame stays up
+        // the PIN page moves to /vault: dip to black first, so the page change is seamless (black → black → dashboard)
+        if (hold) { $('.black').style.opacity = '1'; setTimeout(() => resolveEnd({ skipped }), skipped ? 450 : 900); return; }
         el.classList.add('bye');
         try { window.dispatchEvent(new Event('vault-cine-exit')); } catch (e) {}   // the dashboard eases in underneath
         setTimeout(() => {

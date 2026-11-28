@@ -62,13 +62,20 @@
                 p.vx *= Math.pow(.6, dt); p.vy *= Math.pow(.6, dt);
                 p.vx += (Math.random() - .5) * 6 * dt; p.vy += (Math.random() - .5) * 6 * dt;
                 var wk = warpAt ? Math.min(1, (performance.now() - warpAt) / 1100) : 0;
-                if (wk > 0) { var ox = p.x - W / 2, oy = p.y - H / 2, od = Math.sqrt(ox * ox + oy * oy) || 1, sp = (60 + od * 2.2) * wk * wk * 9; p.px = p.x; p.py = p.y; p.x += ox / od * sp * dt; p.y += oy / od * sp * dt; if (p.x < -40 || p.x > W + 40 || p.y < -40 || p.y > H + 40) { p.x = W / 2 + (Math.random() - .5) * 80; p.y = H / 2 + (Math.random() - .5) * 60; p.px = p.x; p.py = p.y; } }
-                else { p.x += (p.vx + 4) * dt; p.y += p.vy * dt; }
-                if (p.x < -10) p.x = W + 10; if (p.x > W + 10) p.x = -10; if (p.y < -10) p.y = H + 10; if (p.y > H + 10) p.y = -10;
+                var ox = 0, oy = 0, od = 1, sp = 0;
+                if (wk > 0) {      // light-speed: each star streaks straight out from the centre (short, clean streaks)
+                    ox = p.x - W / 2; oy = p.y - H / 2; od = Math.sqrt(ox * ox + oy * oy) || 1; sp = (40 + od * 1.6) * wk * wk * 5;
+                    p.x += ox / od * sp * dt; p.y += oy / od * sp * dt;
+                    if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) { var a = Math.random() * 6.283, rr = 80 + Math.random() * 220; p.x = W / 2 + Math.cos(a) * rr; p.y = H / 2 + Math.sin(a) * rr; }
+                } else {
+                    p.x += (p.vx + 4) * dt; p.y += p.vy * dt;
+                    if (p.x < -10) p.x = W + 10; if (p.x > W + 10) p.x = -10; if (p.y < -10) p.y = H + 10; if (p.y > H + 10) p.y = -10;
+                }
+                p.dx = ox / od; p.dy = oy / od; p.len = Math.min(110, 4 + sp * 0.045) * Math.min(1, od / 60);
                 p.tw += dt * 2;
                 var al = .35 + .45 * (0.5 + 0.5 * Math.sin(p.tw));
                 ctx.fillStyle = 'hsla(' + p.hue + ',90%,80%,' + al + ')';
-                if (wk > 0.05 && p.px !== undefined) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = p.r * (1 + wk); ctx.beginPath(); ctx.moveTo(p.px - (p.x - p.px) * 2, p.py - (p.y - p.py) * 2); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+                if (wk > 0.05) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = p.r * (0.8 + wk * 0.6); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p.x - p.dx * p.len, p.y - p.dy * p.len); ctx.lineTo(p.x, p.y); ctx.stroke(); }
                 else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
             }
             // link stars near each other and near the pointer

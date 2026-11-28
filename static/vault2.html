@@ -17,8 +17,9 @@
 </script>
 <style>
   #zv-arrive{display:none}
-  html.zv-arrive #zv-arrive{display:block;position:fixed;inset:0;z-index:2147482000;background:#02030a url(/static/img/cosmic/folded.jpg) center/cover no-repeat;transition:opacity 1.1s ease,transform 1.2s cubic-bezier(.5,0,.2,1);color:#e8ecf8;font-family:Inter,system-ui,sans-serif}
-  #zv-arrive.out{opacity:0;pointer-events:none;transform:scale(1.06)}
+  html.zv-arrive #zv-arrive{display:block;position:fixed;inset:0;z-index:2147482000;background:#000;transition:opacity 1.1s ease,transform 1.2s cubic-bezier(.5,0,.2,1);color:#e8ecf8;font-family:Inter,system-ui,sans-serif}
+  #zv-arrive.out{opacity:0;pointer-events:none}
+  #zv-arrive .w{display:none!important}   /* 26.7.9: the film dips to black before the page changes; this page starts black and fades into the dashboard */
   #zv-arrive .w{position:absolute;left:50%;top:auto;bottom:10vh;padding:22px 60px;background:radial-gradient(closest-side,rgba(8,10,18,.72),rgba(8,10,18,0));transform:translateX(-50%);text-align:center;width:min(92vw,900px)}
   #zv-arrive .k{font:400 clamp(10px,1.05vw,13px)/1 Inter,sans-serif;letter-spacing:.7em;text-indent:.7em;color:#cfd8f4}
   #zv-arrive .rule{width:min(420px,60vw);height:1px;margin:16px auto 14px;background:linear-gradient(90deg,transparent,rgba(190,205,255,.85),transparent)}

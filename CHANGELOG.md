@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.2 — Picture synced to the soundtrack
+
+- Shot timings and beat punches taken from the original video's cuts and the track's hits; severed-glitch moment over the silence; ASCENSION caption.
+
 ## 26.7.1 — Owner soundtrack for Cosmic Ascension
 
 - Plays `static/audio/cosmic-ascension.mp3`, aligned to the shot timeline; falls back to the Web Audio score.

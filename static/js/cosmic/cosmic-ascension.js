@@ -20,10 +20,15 @@ import { EffectComposer } from '../../vendor/three-0.160/EffectComposer.js';
 import { RenderPass } from '../../vendor/three-0.160/RenderPass.js';
 import { UnrealBloomPass } from '../../vendor/three-0.160/UnrealBloomPass.js';
 import { OutputPass } from '../../vendor/three-0.160/OutputPass.js';
-import { Score } from './cosmic-audio.js';
+import { Score } from './cosmic-audio.js?v=26.7.2';
 
 const ART = '/static/img/cosmic/';
-export const T = { fade: 0.8, reveal: 0.8, accel: 3.0, hyper: 5.0, hyperPeak: 6.3, emerge: 7.4, approach: 9.6, open: 10.5, enter: 11.2, command: 12.4, welcome: 13.0, name: 13.6, handover: 15.4, end: 16.2 };
+// 26.7.2: every shot lands on a cut or hit in the soundtrack, matched against the original video
+// (film time = soundtrack-file time − 0.8 s = original video time − 15.9 s).
+export const T = { fade: 0.8, reveal: 1.17, accel: 3.0, hyper: 4.63, hyperPeak: 6.0, sever: 6.63, emerge: 7.47, approach: 9.6, open: 10.53, enter: 11.27, command: 12.43, welcome: 12.89, name: 13.65, handover: 15.4, end: 16.2 };
+// the original video's cuts and the track's strongest hits inside our window — each one gets a light/camera punch
+export const HITS = [1.17, 1.33, 1.4, 4.63, 4.67, 4.77, 4.83, 6.63, 7.47, 7.6, 8.1, 8.23, 8.33, 8.57, 8.97, 9.17, 9.33, 9.73, 9.93, 10.17, 10.53, 10.83, 11.27, 11.33, 11.5, 11.7, 11.8, 11.87, 11.97, 12.07, 12.17, 12.27, 12.43, 12.89, 13.65, 14.53];
+const pulseAt = (t) => { let p = 0; for (const h of HITS) { if (h > t) break; const d = t - h; if (d < 0.5) p = Math.max(p, Math.exp(-d / 0.11)); } return p; };
 export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png'];
 export const TRACK = '/static/audio/cosmic-ascension.mp3?v=1';   // the owner's soundtrack (rights confirmed by the owner)
 
@@ -75,6 +80,9 @@ const CSS = `
 #ca .flash{position:absolute;inset:0;background:#eef4ff;opacity:0;z-index:4;pointer-events:none;transition:opacity .35s ease}
 #ca .title{position:absolute;left:0;right:0;bottom:calc(9vh + 26px);text-align:center;z-index:5;font:500 11px/1 Inter,sans-serif;letter-spacing:.6em;color:rgba(200,210,240,.0);transition:color 1.2s ease;text-indent:.6em}
 #ca .title.on{color:rgba(200,210,240,.55)}
+#ca .asc{position:absolute;left:0;right:0;top:74%;transform:translateY(-50%);text-align:center;z-index:5;font:600 clamp(14px,1.6vw,20px)/1 Inter,sans-serif;letter-spacing:1.1em;text-indent:1.1em;color:#fff;opacity:0;filter:blur(6px);transition:opacity .25s,filter .6s,letter-spacing 2.8s cubic-bezier(.2,.7,.2,1);text-shadow:0 0 18px rgba(160,180,255,.8),-2px 0 rgba(255,0,140,.5),2px 0 rgba(0,220,255,.5);pointer-events:none}
+#ca .asc.on{opacity:.92;filter:none;letter-spacing:1.4em}
+#ca canvas.gl{z-index:2;pointer-events:none;image-rendering:pixelated}
 #ca .wel{position:absolute;left:50%;top:21%;transform:translateX(-50%);text-align:center;z-index:5;width:min(92vw,900px);pointer-events:none}
 #ca .wel .k{font:300 clamp(13px,1.5vw,18px)/1 Inter,sans-serif;letter-spacing:.7em;text-indent:.7em;color:#cfd8f4;opacity:0;filter:blur(8px);transform:translateY(10px);transition:all 1.4s cubic-bezier(.2,.7,.2,1)}
 #ca .wel .rule{width:0;height:1px;margin:22px auto;background:linear-gradient(90deg,transparent,rgba(190,205,255,.85),transparent);transition:width 1.6s cubic-bezier(.2,.7,.2,1) .2s}
@@ -109,6 +117,7 @@ function buildOverlay(name, role) {
     el.innerHTML = `
       <div class="bars" aria-hidden="true"></div><div class="flash" aria-hidden="true"></div>
       <div class="title" aria-hidden="true">ZELPOPHAI VAULT · COSMIC ASCENSION</div>
+      <div class="asc" aria-hidden="true">ASCENSION</div>
       <div class="wel" aria-live="polite"><div class="k">WELCOME TO THE VAULT</div><div class="rule"></div><div class="n">${esc(name)}</div><div class="r">${esc(role)}</div></div>
       <div class="ctl">
         <span class="hint" data-hint>Sound is off — tap the speaker</span>
@@ -328,9 +337,10 @@ function createFilm(canvas, Q, imgs) {
     let last = 0, shake = 0;
     function frame(t, dt) {
         const v = speedAt(t);
-        const hyperK = t < T.hyper ? span(t, T.accel + 1.2, T.hyper) * 0.35 : t < T.emerge ? 1 : Math.max(0, 1 - (t - T.emerge) / 0.35);
+        const hyperK = t < T.hyper ? span(t, T.accel + 1.0, T.hyper) * 0.35 : t < T.emerge ? 1 : Math.max(0, 1 - (t - T.emerge) / 0.35);
+        const punch = pulseAt(t);
         // backdrop
-        const reveal = ease(span(t, T.reveal, T.reveal + 2.0));
+        const reveal = ease(span(t, T.reveal, T.reveal + 0.5));   // the stars cut in on the beat
         if (neb) { neb.material.opacity = reveal * (1 - hyperK * 0.75) * (t > T.enter + 0.2 ? 0 : 1); neb.rotation.z = t * 0.004; neb.position.x = Math.sin(t * 0.07) * 60; }
         galaxies.forEach((g, i) => { g.material.opacity = reveal * 0.55 * (1 - hyperK) * (t > T.enter ? 0 : 1); g.position.z += v * dt * 0.02; if (g.position.z > -800) g.position.z = -5800; g.material.rotation += dt * 0.01 * (i % 2 ? -1 : 1); });
         // stars and streaks
@@ -392,11 +402,11 @@ function createFilm(canvas, Q, imgs) {
         camera.rotation.z = Math.sin(t * 0.35) * 0.02 + shake * Math.sin(t * 31) * 0.004;
         camera.rotation.x = Math.sin(t * 0.21) * 0.012 + shake * Math.sin(t * 27) * 0.003;
         camera.rotation.y = Math.sin(t * 0.17) * 0.015;
-        camera.fov = 58 + hyperK * 14 + (t > T.enter && t < T.command ? 10 * Math.sin(span(t, T.enter, T.command) * Math.PI) : 0);
+        camera.fov = 58 + hyperK * 14 + (t > T.enter && t < T.command ? 10 * Math.sin(span(t, T.enter, T.command) * Math.PI) : 0) - punch * (t < T.command ? 4 : 1.5);
         camera.updateProjectionMatrix();
-        renderer.toneMappingExposure = 1.0 + (t > T.command ? 0.05 : 0);
+        renderer.toneMappingExposure = 1.0 + (t > T.command ? 0.05 : 0) + punch * (t < T.command ? 0.35 : 0.12);
         if (bloom) {
-            bloom.strength = t < T.accel ? 0.7 : t < T.emerge ? lerp(0.75, 1.2, hyperK) : t < T.enter ? 0.7 + 0.6 * span(t, T.open, T.enter) : t < T.command ? 1.3 : 0.45;
+            bloom.strength = (t < T.accel ? 0.7 : t < T.emerge ? lerp(0.75, 1.2, hyperK) : t < T.enter ? 0.7 + 0.6 * span(t, T.open, T.enter) : t < T.command ? 1.3 : 0.45) + punch * (t < T.command ? 0.9 : 0.3);
             bloom.radius = t < T.command ? 0.6 : 0.45;
             composer.render(dt);
         } else renderer.render(scene, camera);
@@ -426,7 +436,7 @@ async function run(opts) {
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = buildOverlay(name.toUpperCase(), role);
     const $ = (s) => el.querySelector(s);
-    const wel = $('.wel'), flash = $('.flash'), title = $('.title');
+    const wel = $('.wel'), flash = $('.flash'), title = $('.title'), asc = $('.asc');
     const prevFocus = document.activeElement;
     try { prevFocus && prevFocus.blur && prevFocus.blur(); } catch (e) {}
 
@@ -446,7 +456,7 @@ async function run(opts) {
         try { if (document.fullscreenElement) await document.exitFullscreen(); else { await el.requestFullscreen({ navigationUI: 'hide' }); entered = true; } } catch (err) {}
     };
 
-    let skipped = false, done = false, raf = 0, film = null, resolveEnd;
+    let skipped = false, done = false, raf = 0, film = null, resolveEnd, glitchFrame = () => {};
     const cleanup = [];
     const ended = new Promise((r) => { resolveEnd = r; });
     const skip = () => { if (done) return; skipped = true; finish(); };
@@ -470,8 +480,10 @@ async function run(opts) {
 
     const cues = [];
     const cue = (at, fn) => cues.push(setTimeout(() => { if (!done) fn(); }, Math.max(0, start - performance.now() + at * 1000)));
-    cue(T.reveal + 0.4, () => title.classList.add('on'));
+    cue(T.reveal + 0.3, () => title.classList.add('on'));
     cue(T.accel, () => title.classList.remove('on'));
+    cue(T.emerge + 0.1, () => asc.classList.add('on'));          // ASCENSION, as in the original
+    cue(T.open - 0.15, () => asc.classList.remove('on'));
     cue(T.command - 0.25, () => { flash.style.opacity = '0.9'; });
     cue(T.command + 0.05, () => { flash.style.opacity = '0'; el.classList.add('wide'); });
     cue(T.welcome, () => wel.classList.add('k1'));
@@ -483,6 +495,8 @@ async function run(opts) {
         try {
             const imgs = await Promise.race([imgsP, new Promise((r) => setTimeout(() => r(null), 6000))]) || await imgsP;
             const cv = document.createElement('canvas'); el.insertBefore(cv, el.firstChild);
+            const gcv = document.createElement('canvas'); gcv.className = 'gl'; cv.after(gcv);
+            glitchFrame = makeGlitch(gcv);
             film = createFilm(cv, Q, imgs);
             const onResize = () => film && film.resize();
             addEventListener('resize', onResize); cleanup.push(() => removeEventListener('resize', onResize));
@@ -494,7 +508,8 @@ async function run(opts) {
                 const now = performance.now(), dt = Math.min(0.05, (now - prev) / 1000); prev = now;
                 if (++frames < 90 && frames > 10 && dt > 0.034) slow++;
                 if (frames === 90 && slow > 40 && film.renderer.getPixelRatio() > 0.7) { film.renderer.setPixelRatio(Math.max(0.6, film.renderer.getPixelRatio() * 0.7)); film.resize(); }
-                film.frame(Math.max(0, clock()), dt); window.__zvCineT = clock();
+                const ft = Math.max(0, clock()); film.frame(ft, dt); window.__zvCineT = ft;
+                glitchFrame(ft, cv);
             };
             raf = requestAnimationFrame(loop);
         } catch (e) {
@@ -523,6 +538,47 @@ async function run(opts) {
     }
     if (reduce) cue(3.2, () => finish());
     return ended;
+}
+
+// The "severed" moment (the soundtrack's sudden silence) and the hits after it: the picture is
+// torn into shifted slices and washed with a moving rainbow, like the original video.
+function makeGlitch(gcv) {
+    const g = gcv.getContext('2d');
+    let dirty = false, W = 0, H = 0;
+    const size = () => { W = gcv.width = Math.max(320, Math.round(innerWidth / 2)); H = gcv.height = Math.max(180, Math.round(innerHeight / 2)); };
+    size(); addEventListener('resize', size);
+    const PAL = ['#ff2d55', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#0a84ff', '#bf5af2', '#ffffff'];
+    return function (t, src) {
+        const sever = t >= T.sever && t < T.emerge;
+        let burst = 0;
+        if (t > T.emerge && t < T.command) for (const h of HITS) { if (h > t) break; if (t - h < 0.09 && h > T.emerge) burst = 1 - (t - h) / 0.09; }
+        if (!sever && !burst) { if (dirty) { g.clearRect(0, 0, W, H); dirty = false; } return; }
+        dirty = true;
+        g.clearRect(0, 0, W, H);
+        const sw = src.width, sh = src.height;
+        if (sever) {
+            const k = (t - T.sever) / (T.emerge - T.sever);
+            try { g.drawImage(src, 0, 0, sw, sh, 0, 0, W, H); } catch (e) {}
+            for (let i = 0; i < 26; i++) {          // tear the frame into shifted strips
+                const y = Math.random() * H, h = 2 + Math.random() * H * 0.09, dx = (Math.random() - 0.5) * W * (0.15 + k * 0.4);
+                try { g.drawImage(src, 0, y / H * sh, sw, h / H * sh, dx, y, W, h); } catch (e) {}
+            }
+            const off = (t * 900) % W, gr = g.createLinearGradient(-W + off, 0, off + W, H);
+            PAL.slice(0, 7).forEach((c, i) => gr.addColorStop(i / 6, c));
+            g.globalCompositeOperation = 'color'; g.globalAlpha = 0.85; g.fillStyle = gr; g.fillRect(0, 0, W, H);
+            g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+            for (let i = 0; i < 90; i++) { g.fillStyle = PAL[i % PAL.length]; g.globalAlpha = 0.5 + Math.random() * 0.5; g.fillRect(Math.round(Math.random() * W / 3) * 3, Math.round(Math.random() * H / 2) * 2, 3 + Math.random() * W * 0.25, 1 + Math.random() * 5); }
+            g.globalAlpha = Math.min(0.85, k * k * 1.1); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);      // into the silence
+            g.globalAlpha = 1;
+        } else {
+            for (let i = 0; i < 9; i++) {
+                const y = Math.random() * H, h = 2 + Math.random() * H * 0.06, dx = (Math.random() - 0.5) * W * 0.12;
+                try { g.drawImage(src, 0, y / H * sh, sw, h / H * sh, dx, y, W, h); } catch (e) {}
+            }
+            g.globalCompositeOperation = 'color'; g.globalAlpha = 0.45 * burst; g.fillStyle = PAL[Math.floor(Math.random() * 7)]; g.fillRect(0, 0, W, H);
+            g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+        }
+    };
 }
 
 // No WebGL (or it failed), or reduced motion: the same story told with the still frames.

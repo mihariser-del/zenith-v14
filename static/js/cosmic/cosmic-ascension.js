@@ -20,7 +20,8 @@ import { EffectComposer } from '../../vendor/three-0.160/EffectComposer.js';
 import { RenderPass } from '../../vendor/three-0.160/RenderPass.js';
 import { UnrealBloomPass } from '../../vendor/three-0.160/UnrealBloomPass.js';
 import { OutputPass } from '../../vendor/three-0.160/OutputPass.js';
-import { Score } from './cosmic-audio.js?v=26.7.2';
+import { ShaderPass } from '../../vendor/three-0.160/ShaderPass.js';
+import { Score } from './cosmic-audio.js?v=26.7.5';
 
 const ART = '/static/img/cosmic/';
 // 26.7.2: every shot lands on a cut or hit in the soundtrack, matched against the original video
@@ -29,7 +30,7 @@ export const T = { fade: 0.8, reveal: 1.17, accel: 3.0, hyper: 4.63, hyperPeak: 
 // the original video's cuts and the track's strongest hits inside our window — each one gets a light/camera punch
 export const HITS = [1.17, 1.33, 1.4, 4.63, 4.67, 4.77, 4.83, 6.63, 7.47, 7.6, 8.1, 8.23, 8.33, 8.57, 8.97, 9.17, 9.33, 9.73, 9.93, 10.17, 10.53, 10.83, 11.27, 11.33, 11.5, 11.7, 11.8, 11.87, 11.97, 12.07, 12.17, 12.27, 12.43, 12.89, 13.65, 14.53];
 const pulseAt = (t) => { let p = 0; for (const h of HITS) { if (h > t) break; const d = t - h; if (d < 0.5) p = Math.max(p, Math.exp(-d / 0.11)); } return p; };
-export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png'];
+export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png', 'band.jpg'];
 export const TRACK = '/static/audio/cosmic-ascension.mp3?v=1';   // the owner's soundtrack (rights confirmed by the owner)
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -83,13 +84,17 @@ const CSS = `
 #ca .asc{position:absolute;left:0;right:0;top:74%;transform:translateY(-50%);text-align:center;z-index:5;font:600 clamp(14px,1.6vw,20px)/1 Inter,sans-serif;letter-spacing:1.1em;text-indent:1.1em;color:#fff;opacity:0;filter:blur(6px);transition:opacity .25s,filter .6s,letter-spacing 2.8s cubic-bezier(.2,.7,.2,1);text-shadow:0 0 18px rgba(160,180,255,.8),-2px 0 rgba(255,0,140,.5),2px 0 rgba(0,220,255,.5);pointer-events:none}
 #ca .asc.on{opacity:.92;filter:none;letter-spacing:1.4em}
 #ca canvas.gl{z-index:2;pointer-events:none;image-rendering:pixelated}
-#ca .wel{position:absolute;left:50%;top:21%;transform:translateX(-50%);text-align:center;z-index:5;width:min(92vw,900px);pointer-events:none}
+#ca .wel{position:absolute;left:50%;top:17%;transform:translateX(-50%);text-align:center;z-index:5;width:min(92vw,900px);pointer-events:none}
 #ca .wel .k{font:300 clamp(13px,1.5vw,18px)/1 Inter,sans-serif;letter-spacing:.7em;text-indent:.7em;color:#cfd8f4;opacity:0;filter:blur(8px);transform:translateY(10px);transition:all 1.4s cubic-bezier(.2,.7,.2,1)}
 #ca .wel .rule{width:0;height:1px;margin:22px auto;background:linear-gradient(90deg,transparent,rgba(190,205,255,.85),transparent);transition:width 1.6s cubic-bezier(.2,.7,.2,1) .2s}
-#ca .wel .n{font:600 clamp(30px,5.4vw,68px)/1.05 Inter,sans-serif;letter-spacing:.08em;color:#fff;opacity:0;filter:blur(10px);transform:scale(1.04);transition:all 1.5s cubic-bezier(.2,.7,.2,1);text-shadow:0 0 30px rgba(140,160,255,.35);word-break:break-word}
+#ca .wel:before{content:'';position:absolute;left:-8%;right:-8%;top:-30%;bottom:-40%;background:radial-gradient(closest-side,rgba(2,4,14,.55),transparent);z-index:-1;opacity:0;transition:opacity 1.4s}
+#ca .wel.k1:before{opacity:1}
+#ca .wel .t{margin-top:14px;font:600 clamp(30px,5vw,66px)/1.05 Cinzel,'Trajan Pro',Georgia,serif;letter-spacing:.06em;color:#f4f7ff;opacity:0;transform:scale(1.03);transition:opacity 1.2s ease,transform 1.6s cubic-bezier(.2,.7,.2,1);text-shadow:0 0 2px rgba(255,255,255,.6),0 0 24px rgba(120,170,255,.55),0 2px 10px rgba(0,0,0,.6);-webkit-font-smoothing:antialiased}
+#ca .wel.k1 .t{opacity:1;transform:none}
+#ca .wel .n{font:600 clamp(16px,2vw,26px)/1.1 Inter,sans-serif;letter-spacing:.22em;text-indent:.22em;color:#fff;opacity:0;transform:translateY(6px);transition:all 1.2s cubic-bezier(.2,.7,.2,1);text-shadow:0 1px 8px rgba(0,0,0,.7);word-break:break-word}
 #ca .wel .r{display:inline-block;margin-top:18px;font:600 11px/1 Inter,sans-serif;letter-spacing:.5em;text-indent:.5em;color:#d7dcf0;padding:9px 16px;border:1px solid rgba(200,210,255,.35);border-radius:2px;background:rgba(10,14,30,.35);opacity:0;transition:opacity 1.2s ease .5s;backdrop-filter:blur(6px)}
 #ca .wel.k1 .k{opacity:1;filter:none;transform:none} #ca .wel.k1 .rule{width:min(420px,60vw)}
-#ca .wel.k2 .n{opacity:1;filter:none;transform:none} #ca .wel.k2 .r{opacity:1}
+#ca .wel.k2 .n{opacity:1;transform:none} #ca .wel.k2 .r{opacity:1}
 #ca .ctl{position:absolute;right:18px;bottom:calc(9vh + 14px);z-index:6;display:flex;align-items:center;gap:8px;opacity:.55;transition:opacity .3s}
 #ca .ctl:hover,#ca .ctl:focus-within{opacity:1}
 #ca .ctl button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:17px;font:600 11px/1 Inter,sans-serif;letter-spacing:.12em;color:#e8ecf8;background:rgba(14,18,34,.55);border:1px solid rgba(190,200,240,.22);backdrop-filter:blur(8px)}
@@ -112,13 +117,14 @@ function store(k, v) { try { if (v === undefined) return localStorage.getItem(k)
 
 function buildOverlay(name, role) {
     if (!document.getElementById('ca-css')) { const s = document.createElement('style'); s.id = 'ca-css'; s.textContent = CSS; document.head.appendChild(s); }
+    if (!document.getElementById('ca-font')) { const l = document.createElement('link'); l.id = 'ca-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@600&display=swap'; document.head.appendChild(l); }
     const el = document.createElement('div');
     el.id = 'ca'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Entering the Vault');
     el.innerHTML = `
       <div class="bars" aria-hidden="true"></div><div class="flash" aria-hidden="true"></div>
       <div class="title" aria-hidden="true">ZELPOPHAI VAULT · COSMIC ASCENSION</div>
       <div class="asc" aria-hidden="true">ASCENSION</div>
-      <div class="wel" aria-live="polite"><div class="k">WELCOME TO THE VAULT</div><div class="rule"></div><div class="n">${esc(name)}</div><div class="r">${esc(role)}</div></div>
+      <div class="wel" aria-live="polite"><div class="k">WELCOME TO THE</div><div class="t">ZELPOPHAI VAULT</div><div class="rule"></div><div class="n">${esc(name)}</div><div class="r">${esc(role)}</div></div>
       <div class="ctl">
         <span class="hint" data-hint>Sound is off — tap the speaker</span>
         <button type="button" data-mute aria-label="Mute">${ICON.snd}</button>
@@ -180,7 +186,7 @@ function createFilm(canvas, Q, imgs) {
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 9000);
     const disposables = [];
     const tex = (img) => { if (!img) return null; const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.anisotropy = 4; disposables.push(t); return t; };
-    const [iNeb, iGal, iPlan, iStat, iCmd, iEmb] = imgs;
+    const [iNeb, iGal, iPlan, iStat, iCmd, iEmb, iBand] = imgs;
     const vh = (z) => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * z;   // visible height at distance z
 
     // deep-space backdrop that rides with the camera, with a slow drift
@@ -189,16 +195,55 @@ function createFilm(canvas, Q, imgs) {
     if (iNeb) {
         const h = vh(6000) * 1.25, w = h * (iNeb.width / iNeb.height);
         const m = new THREE.MeshBasicMaterial({ map: tex(iNeb), transparent: true, opacity: 0, depthWrite: false, toneMapped: true });
-        neb = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(w, h * camera.aspect * 1.25), h), m); neb.position.z = -6000; back.add(neb);
+        neb = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(w, h * camera.aspect * 1.25), h), m); neb.position.z = -6000; back.add(neb); neb.renderOrder = -3;
         disposables.push(neb.geometry, m);
     }
+    // 26.7.5: a glittering galactic band in front of the nebula, drifting at its own depth (parallax)
+    let band = null;
+    if (iBand) {
+        const h = vh(4200) * 1.3, w = h * (iBand.width / iBand.height);
+        const m = new THREE.MeshBasicMaterial({ map: tex(iBand), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+        band = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(w, h * camera.aspect * 1.3), h), m); band.position.set(0, -200, -4200); back.add(band); band.renderOrder = -2;   // always behind the planet and the station
+        disposables.push(band.geometry, m);
+    }
+    // golden dust: soft bokeh particles drifting past, out of focus when close (depth of field)
+    const DN = Q.tier >= 2 ? 1600 : Q.tier === 1 ? 800 : 300, DP = new Float32Array(DN * 3), DC = new Float32Array(DN * 3), DS = new Float32Array(DN);
+    function dust(i, any) {
+        const z = any ? -(30 + Math.random() * 2400) : -(2200 + Math.random() * 300), spread = Math.tan(THREE.MathUtils.degToRad(38)) * -z;
+        DP[i * 3] = (Math.random() * 2 - 1) * spread * 1.7;
+        DP[i * 3 + 1] = (-0.35 + (Math.random() + Math.random() + Math.random() - 1.5) * 0.35) * spread;   // a band below the middle, like a galactic plane
+        DP[i * 3 + 2] = z;
+    }
+    for (let i = 0; i < DN; i++) {
+        dust(i, true);
+        const k = Math.random(), c = k < 0.6 ? [1, 0.72, 0.32] : k < 0.85 ? [1, 0.86, 0.55] : k < 0.95 ? [0.6, 0.75, 1] : [0.9, 0.6, 1];
+        const b = 0.5 + Math.random() * 0.8; DC.set([c[0] * b, c[1] * b, c[2] * b], i * 3); DS[i] = 0.6 + Math.random() * 1.8;
+    }
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.BufferAttribute(DP, 3)); dg.setAttribute('aColor', new THREE.BufferAttribute(DC, 3)); dg.setAttribute('aSize', new THREE.BufferAttribute(DS, 1));
+    const dm = new THREE.ShaderMaterial({
+        uniforms: { uPix: { value: renderer.getPixelRatio() }, uOpacity: { value: 0 }, uTime: { value: 0 } },
+        vertexShader: `attribute float aSize; attribute vec3 aColor; uniform float uPix; uniform float uTime; varying vec3 vC; varying float vA; varying float vBokeh;
+          void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; float d = -mv.z;
+            float s = aSize * 900.0 / d; vBokeh = smoothstep(4.0, 26.0, s);
+            gl_PointSize = clamp(s, 1.2, 70.0) * uPix;
+            vC = aColor * (0.85 + 0.15 * sin(uTime * 2.0 + position.x)); vA = smoothstep(2500.0, 1700.0, d) * mix(1.0, 0.28, vBokeh); }`,
+        fragmentShader: `uniform float uOpacity; varying vec3 vC; varying float vA; varying float vBokeh;
+          void main(){ vec2 c = gl_PointCoord - 0.5; float r = length(c) * 2.0; if (r > 1.0) discard;
+            float core = pow(1.0 - r, 2.2); float disc = smoothstep(1.0, 0.86, r) * (0.55 + 0.45 * smoothstep(0.55, 0.95, r));
+            float a = mix(core, disc, vBokeh); gl_FragColor = vec4(vC * 1.35, a * vA * uOpacity); }`,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const dustPts = new THREE.Points(dg, dm); dustPts.frustumCulled = false; scene.add(dustPts);
+    disposables.push(dg, dm);
+
     // distant galaxies
     const galaxies = [];
     if (iGal) {
         const gt = tex(iGal);
         [[-1400, 620, -5200, 520, 0.4], [1700, -520, -5600, 360, -0.6], [600, 900, -5800, 240, 1.2]].forEach(([x, y, z, s, r]) => {
             const m = new THREE.SpriteMaterial({ map: gt, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, rotation: r });
-            const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s * 1.8, s, 1); scene.add(sp); galaxies.push(sp); disposables.push(m);
+            const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s * 1.8, s, 1); scene.add(sp); galaxies.push(sp); sp.renderOrder = -1; disposables.push(m);
         });
     }
 
@@ -308,7 +353,8 @@ function createFilm(canvas, Q, imgs) {
     }
 
     // post-processing: bloom for the light sources
-    let composer = null, bloom = null;
+    let composer = null, bloom = null, grade = null;
+    const lightV = new THREE.Vector3();
     if (Q.bloom) {
         composer = new EffectComposer(renderer);
         composer.setPixelRatio(Q.dpr * (Q.bloomScale || 1));
@@ -317,12 +363,38 @@ function createFilm(canvas, Q, imgs) {
         bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.8, 0.5, 0.6);
         composer.addPass(bloom);
         composer.addPass(new OutputPass());
+        // 26.7.5: the film look — light shafts from the brightest source, a colour grade (deep teal-blue
+        // shadows, warm highlights), slight lens fringing at the edges, vignette and fine film grain
+        grade = new ShaderPass({
+            uniforms: { tDiffuse: { value: null }, uLight: { value: new THREE.Vector2(0.5, 0.5) }, uRays: { value: 0 }, uTime: { value: 0 }, uCA: { value: 0.0015 }, uGrain: { value: 0.035 }, uAspect: { value: camera.aspect } },
+            vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+            fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uLight; uniform float uRays; uniform float uTime; uniform float uCA; uniform float uGrain; uniform float uAspect; varying vec2 vUv;
+              float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+              void main(){
+                vec2 dir = vUv - 0.5; float dist = length(dir * vec2(uAspect, 1.0));
+                vec3 col = vec3(texture2D(tDiffuse, vUv - dir * uCA * dist * 2.0).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + dir * uCA * dist * 2.0).b);
+                if (uRays > 0.001) {
+                  vec2 st = (vUv - uLight) / float(${Q.tier >= 2 ? 40 : 22}) * 0.9; vec2 p = vUv; float w = 1.0; vec3 acc = vec3(0.0);
+                  for (int i = 0; i < ${Q.tier >= 2 ? 40 : 22}; i++) { p -= st; vec3 s = texture2D(tDiffuse, p).rgb; acc += max(s - 0.55, 0.0) * w; w *= 0.955; }
+                  col += acc * uRays * 0.09 * vec3(0.85, 0.92, 1.0);
+                }
+                float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+                col = mix(vec3(l), col, 1.14);                                     // a little richer colour
+                col = mix(col * vec3(0.88, 0.97, 1.12), col * vec3(1.06, 1.0, 0.93), smoothstep(0.15, 0.85, l));   // teal shadows, warm highlights
+                col = col * col * (3.0 - 2.0 * col) * 0.35 + col * 0.65;          // gentle S-curve
+                col *= mix(1.0, smoothstep(1.25, 0.35, dist), 0.55);               // vignette
+                col += (h(vUv * 1024.0 + fract(uTime * 7.13)) - 0.5) * uGrain;     // film grain
+                gl_FragColor = vec4(col, 1.0);
+              }`,
+        });
+        composer.addPass(grade);
     }
 
     function resize() {
         camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
         renderer.setSize(innerWidth, innerHeight, false);
         if (composer) composer.setSize(innerWidth, innerHeight);
+        if (grade) grade.uniforms.uAspect.value = camera.aspect;
     }
 
     // speed of travel (world units per second) through the film
@@ -342,6 +414,15 @@ function createFilm(canvas, Q, imgs) {
         // backdrop
         const reveal = ease(span(t, T.reveal, T.reveal + 0.5));   // the stars cut in on the beat
         if (neb) { neb.material.opacity = reveal * (1 - hyperK * 0.75) * (t > T.enter + 0.2 ? 0 : 1); neb.rotation.z = t * 0.004; neb.position.x = Math.sin(t * 0.07) * 60; }
+        if (band) { band.material.opacity = reveal * 0.85 * (1 - hyperK * 0.85) * (t > T.enter + 0.2 ? 0 : 1); band.position.x = Math.sin(t * 0.09) * 140 - t * 6; band.rotation.z = -0.04 + t * 0.002; }
+        {   // golden dust
+            const dv = v * (hyperK > 0.5 ? 0.4 : 0.9);
+            for (let i = 0; i < DN; i++) { let z = DP[i * 3 + 2] + dv * dt; if (z > -8) { dust(i, false); z = DP[i * 3 + 2]; } DP[i * 3 + 2] = z; }
+            dg.attributes.position.needsUpdate = true;
+            dm.uniforms.uOpacity.value = reveal * (1 - hyperK) * (t > T.enter ? 0 : 1) * (t > T.emerge ? 0.85 : 1);
+            dm.uniforms.uTime.value = t;
+            dustPts.visible = t < T.enter + 0.1;
+        }
         galaxies.forEach((g, i) => { g.material.opacity = reveal * 0.55 * (1 - hyperK) * (t > T.enter ? 0 : 1); g.position.z += v * dt * 0.02; if (g.position.z > -800) g.position.z = -5800; g.material.rotation += dt * 0.01 * (i % 2 ? -1 : 1); });
         // stars and streaks
         const inSpace = t < T.enter + 0.2;
@@ -408,6 +489,21 @@ function createFilm(canvas, Q, imgs) {
         if (bloom) {
             bloom.strength = (t < T.accel ? 0.7 : t < T.emerge ? lerp(0.75, 1.2, hyperK) : t < T.enter ? 0.7 + 0.6 * span(t, T.open, T.enter) : t < T.command ? 1.3 : 0.45) + punch * (t < T.command ? 0.9 : 0.3);
             bloom.radius = t < T.command ? 0.6 : 0.45;
+            if (grade) {
+                // where the light shafts come from, and how strong they are, shot by shot
+                let rays = 0.12, lx = 0.5, ly = 0.5;
+                if (t >= T.accel && t < T.emerge) rays = 0.2 + 0.7 * hyperK;
+                else if (t >= T.emerge && t < T.enter) {
+                    lightV.set(0, -9, 0).applyMatrix4(station.matrixWorld).project(camera);
+                    lx = lightV.x * 0.5 + 0.5; ly = lightV.y * 0.5 + 0.5;
+                    rays = 0.3 + 0.9 * span(t, T.approach, T.enter);
+                } else if (t >= T.enter && t < T.command) rays = 0.8;
+                else if (t >= T.command) { lx = 0.52; ly = 0.6; rays = 0.22; }
+                grade.uniforms.uLight.value.set(clamp(lx, -0.5, 1.5), clamp(ly, -0.5, 1.5));
+                grade.uniforms.uRays.value = rays + punch * 0.5;
+                grade.uniforms.uTime.value = t;
+                grade.uniforms.uCA.value = 0.0012 + hyperK * 0.004 + punch * 0.003;
+            }
             composer.render(dt);
         } else renderer.render(scene, camera);
         last = t;
@@ -484,7 +580,7 @@ async function run(opts) {
     cue(T.accel, () => title.classList.remove('on'));
     cue(T.emerge + 0.1, () => asc.classList.add('on'));          // ASCENSION, as in the original
     cue(T.open - 0.15, () => asc.classList.remove('on'));
-    cue(T.command - 0.25, () => { flash.style.opacity = '0.9'; });
+    cue(T.command - 0.25, () => { flash.style.opacity = '0.45'; });   // a softer flash, so the detail isn't washed out
     cue(T.command + 0.05, () => { flash.style.opacity = '0'; el.classList.add('wide'); });
     cue(T.welcome, () => wel.classList.add('k1'));
     cue(T.name, () => wel.classList.add('k2'));

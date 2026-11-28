@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32-v2.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cinzel:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/vault2.css">
 <link rel="stylesheet" href="/static/css/vault-auth-fx.css">
 <script>
@@ -19,10 +19,11 @@
   #zv-arrive{display:none}
   html.zv-arrive #zv-arrive{display:block;position:fixed;inset:0;z-index:2147482000;background:#02030a url(/static/img/cosmic/command.jpg) center 46%/cover no-repeat;transition:opacity .85s ease;color:#e8ecf8;font-family:Inter,system-ui,sans-serif}
   #zv-arrive.out{opacity:0;pointer-events:none}
-  #zv-arrive .w{position:absolute;left:50%;top:21%;transform:translateX(-50%);text-align:center;width:min(92vw,900px)}
+  #zv-arrive .w{position:absolute;left:50%;top:17%;transform:translateX(-50%);text-align:center;width:min(92vw,900px)}
   #zv-arrive .k{font:300 clamp(13px,1.5vw,18px)/1 Inter,sans-serif;letter-spacing:.7em;text-indent:.7em;color:#cfd8f4}
   #zv-arrive .rule{width:min(420px,60vw);height:1px;margin:22px auto;background:linear-gradient(90deg,transparent,rgba(190,205,255,.85),transparent)}
-  #zv-arrive .n{font:600 clamp(30px,5.4vw,68px)/1.05 Inter,sans-serif;letter-spacing:.08em;color:#fff;text-shadow:0 0 30px rgba(140,160,255,.35);word-break:break-word;min-height:1em}
+  #zv-arrive .t{margin-top:14px;font:600 clamp(30px,5vw,66px)/1.05 Cinzel,'Trajan Pro',Georgia,serif;letter-spacing:.06em;color:#f4f7ff;text-shadow:0 0 2px rgba(255,255,255,.6),0 0 24px rgba(120,170,255,.55),0 2px 10px rgba(0,0,0,.6)}
+  #zv-arrive .n{font:600 clamp(16px,2vw,26px)/1.1 Inter,sans-serif;letter-spacing:.22em;text-indent:.22em;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.7);word-break:break-word;min-height:1em}
   #zv-arrive .r{display:inline-block;margin-top:18px;font:600 11px/1 Inter,sans-serif;letter-spacing:.5em;text-indent:.5em;color:#d7dcf0;padding:9px 16px;border:1px solid rgba(200,210,255,.35);border-radius:2px;background:rgba(10,14,30,.35)}
 </style>
 <script>
@@ -80,7 +81,7 @@
 </div>
 
 <!-- 26.7: the film's last frame, held while the dashboard loads (purely visual; the token is still checked) -->
-<div id="zv-arrive" aria-hidden="true"><div class="w"><div class="k">WELCOME TO THE VAULT</div><div class="rule"></div><div class="n" id="zv-arrive-name"></div><div class="r" id="zv-arrive-role">OWNER</div></div></div>
+<div id="zv-arrive" aria-hidden="true"><div class="w"><div class="k">WELCOME TO THE</div><div class="t">ZELPOPHAI VAULT</div><div class="rule"></div><div class="n" id="zv-arrive-name"></div><div class="r" id="zv-arrive-role">OWNER</div></div></div>
 <script>
   try {
     var zva = JSON.parse(sessionStorage.getItem('zv_arrive') || 'null'); sessionStorage.removeItem('zv_arrive');

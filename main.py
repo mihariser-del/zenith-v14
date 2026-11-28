@@ -47,10 +47,11 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.4"
+VERSION = "26.7.5"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    "26.7.5 The Vault entrance film looks far more cinematic: a glittering golden galactic band and drifting golden dust that blurs out of focus as it passes the camera, light shafts streaming from the brightest light (the hyperspace core, the station's glowing entrance, the tunnel), a film-style colour grade with deep blue shadows and warm highlights, subtle lens fringing, vignette and fine film grain, a softer flash so detail isn't washed out, and a crisp ZELPOPHAI VAULT title in a classic cinematic typeface on the final shot",
     "26.7.4 Fixed: Zelpophai sometimes told people with unlimited videos (like the Owner and staff) that video wasn't available on their plan. It now knows they can make videos with no daily limit",
     "26.7.3 Fixed: while a file you attached is uploading, the send button now shows one neat spinner in its centre instead of a spinner squashed next to the arrow, and if an upload stalls for 3 minutes it stops and tells you instead of spinning forever",
     "26.7.2 The Vault entrance film now moves with the music like the original video: the stars cut in on the first hit, hyperspace kicks in on the next cut, the screen tears apart into a rainbow glitch as the music goes silent, and you drop out beside the station the instant it comes back, with ASCENSION on screen. Through the fast part every hit flashes the light and punches the camera, the entrance opens and you fly into the tunnel on the beat, and the command centre, your welcome and your name each arrive on their own musical moment",
@@ -226,6 +227,7 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    "26.7.5 Owner: cosmic-ascension.js — band.jpg additive parallax layer (renderOrder behind planet), golden bokeh dust Points with depth-of-field disc shader (1600/800/300 by tier), grade ShaderPass after OutputPass (radial light shafts 40/22 samples toward a per-shot light position, colour grade, CA, vignette, grain); Cinzel title; command flash 0.9→0.45. Arrival frame on /vault matches",
     "26.7.4 Owner: tools_prompt video line treated limit None (unlimited) as falsy → \"NOT available on their plan\". Now None → \"available, with no daily limit\"; video_allowance() also reports enabled so a server-wide switch-off is described as temporary",
     "26.7.3 Owner: chat.js adds .busy/aria-busy to #send-btn during attachment upload (style.css hides the arrow svg, centres an 18px .snd-spin); uploadToServer raced against a 180 s timeout",
     "26.7.2 Owner: cosmic-ascension.js T re-timed from the original video's scene cuts (ffmpeg scene>0.25) and track onsets (film t = video t − 15.9 s); HITS list drives pulseAt() (bloom, exposure, FOV punch) and 90 ms slice/colour glitch bursts; new 2D glitch layer (makeGlitch) tears and rainbow-washes the WebGL frame across T.sever→T.emerge (the track's silence); ASCENSION caption from emerge to open",

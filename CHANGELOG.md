@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.5 — Cinematic look for Cosmic Ascension
+
+- Galactic band, bokeh dust, light shafts, colour grade, grain/vignette/CA, Cinzel title, softer flash.
+
 ## 26.7.4
 
 - AI capability list: unlimited video allowance (None) no longer reported as unavailable.

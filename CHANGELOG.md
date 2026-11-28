@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.6 — Epic opening for the final shot
+
+- Letter-by-letter title reveal, flare, shockwave, shine, sunrise with light shafts; grade clamp fix.
+
 ## 26.7.5 — Cinematic look for Cosmic Ascension
 
 - Galactic band, bokeh dust, light shafts, colour grade, grain/vignette/CA, Cinzel title, softer flash.

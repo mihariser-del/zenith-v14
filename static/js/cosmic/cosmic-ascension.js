@@ -21,7 +21,7 @@ import { RenderPass } from '../../vendor/three-0.160/RenderPass.js';
 import { UnrealBloomPass } from '../../vendor/three-0.160/UnrealBloomPass.js';
 import { OutputPass } from '../../vendor/three-0.160/OutputPass.js';
 import { ShaderPass } from '../../vendor/three-0.160/ShaderPass.js';
-import { Score } from './cosmic-audio.js?v=26.7.5';
+import { Score } from './cosmic-audio.js?v=26.7.6';
 
 const ART = '/static/img/cosmic/';
 // 26.7.2: every shot lands on a cut or hit in the soundtrack, matched against the original video
@@ -91,6 +91,12 @@ const CSS = `
 #ca .wel.k1:before{opacity:1}
 #ca .wel .t{margin-top:14px;font:600 clamp(30px,5vw,66px)/1.05 Cinzel,'Trajan Pro',Georgia,serif;letter-spacing:.06em;color:#f4f7ff;opacity:0;transform:scale(1.03);transition:opacity 1.2s ease,transform 1.6s cubic-bezier(.2,.7,.2,1);text-shadow:0 0 2px rgba(255,255,255,.6),0 0 24px rgba(120,170,255,.55),0 2px 10px rgba(0,0,0,.6);-webkit-font-smoothing:antialiased}
 #ca .wel.k1 .t{opacity:1;transform:none}
+#ca .wel .t{position:relative;white-space:nowrap}
+#ca .wel .t i{font-style:normal;display:inline-block}
+#ca .wel .t .fl{position:absolute;left:50%;top:52%;width:0;height:2px;transform:translate(-50%,-50%);background:linear-gradient(90deg,transparent,rgba(140,180,255,.9) 30%,#fff 50%,rgba(140,180,255,.9) 70%,transparent);box-shadow:0 0 18px 3px rgba(120,160,255,.7);opacity:0;z-index:-1;pointer-events:none}
+#ca .wel .t .sh{position:absolute;top:-10%;bottom:-10%;left:-30%;width:9%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);mix-blend-mode:screen;opacity:0;pointer-events:none;filter:blur(2px)}
+#ca .wel .t .rg{position:absolute;left:50%;top:50%;width:46vmin;height:46vmin;margin:-23vmin 0 0 -23vmin;border-radius:50%;border:2px solid rgba(200,220,255,.8);box-shadow:0 0 30px rgba(140,170,255,.6),inset 0 0 30px rgba(140,170,255,.4);opacity:0;pointer-events:none;z-index:-1}
+#ca.driven .wel *,#ca.driven .wel:before{transition:none!important}
 #ca .wel .n{font:600 clamp(16px,2vw,26px)/1.1 Inter,sans-serif;letter-spacing:.22em;text-indent:.22em;color:#fff;opacity:0;transform:translateY(6px);transition:all 1.2s cubic-bezier(.2,.7,.2,1);text-shadow:0 1px 8px rgba(0,0,0,.7);word-break:break-word}
 #ca .wel .r{display:inline-block;margin-top:18px;font:600 11px/1 Inter,sans-serif;letter-spacing:.5em;text-indent:.5em;color:#d7dcf0;padding:9px 16px;border:1px solid rgba(200,210,255,.35);border-radius:2px;background:rgba(10,14,30,.35);opacity:0;transition:opacity 1.2s ease .5s;backdrop-filter:blur(6px)}
 #ca .wel.k1 .k{opacity:1;filter:none;transform:none} #ca .wel.k1 .rule{width:min(420px,60vw)}
@@ -124,7 +130,7 @@ function buildOverlay(name, role) {
       <div class="bars" aria-hidden="true"></div><div class="flash" aria-hidden="true"></div>
       <div class="title" aria-hidden="true">ZELPOPHAI VAULT · COSMIC ASCENSION</div>
       <div class="asc" aria-hidden="true">ASCENSION</div>
-      <div class="wel" aria-live="polite"><div class="k">WELCOME TO THE</div><div class="t">ZELPOPHAI VAULT</div><div class="rule"></div><div class="n">${esc(name)}</div><div class="r">${esc(role)}</div></div>
+      <div class="wel" aria-live="polite" aria-label="Welcome to the Zelpophai Vault, ${esc(name)}, ${esc(role)}"><div class="k">WELCOME TO THE</div><div class="t" aria-hidden="true">${'ZELPOPHAI VAULT'.split('').map((c) => `<i>${c === ' ' ? '&nbsp;' : c}</i>`).join('')}<span class="fl"></span><span class="sh"></span><span class="rg"></span></div><div class="rule"></div><div class="n">${esc(name)}</div><div class="r">${esc(role)}</div></div>
       <div class="ctl">
         <span class="hint" data-hint>Sound is off — tap the speaker</span>
         <button type="button" data-mute aria-label="Mute">${ICON.snd}</button>
@@ -345,6 +351,13 @@ function createFilm(canvas, Q, imgs) {
         const m = new THREE.MeshBasicMaterial({ map: tex(iCmd), transparent: true, opacity: 0, depthWrite: false });
         cmd = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); cmd.position.z = -60; camera.add(cmd); disposables.push(cmd.geometry, m);
     }
+    // 26.7.6: the epic opening — a sun rises over the planet's rim in the window, with an anamorphic lens streak
+    const sunM = new THREE.SpriteMaterial({ map: lightTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xfff1dc });
+    const sun = new THREE.Sprite(sunM); sun.position.z = -59.5; camera.add(sun); disposables.push(sunM);
+    const streakTex = glowTexture([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(170,200,255,.55)'], [1, 'rgba(0,0,0,0)']]); disposables.push(streakTex);
+    const strM = new THREE.SpriteMaterial({ map: streakTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, color: 0x9fc0ff });
+    const streak = new THREE.Sprite(strM); streak.position.z = -59.4; camera.add(streak); disposables.push(strM);
+    const sunAt = new THREE.Vector3();
     function fitCmd(scale) {
         if (!cmd || !iCmd) return;
         const h = vh(60), w = h * camera.aspect, ia = iCmd.width / iCmd.height;
@@ -378,6 +391,7 @@ function createFilm(canvas, Q, imgs) {
                   for (int i = 0; i < ${Q.tier >= 2 ? 40 : 22}; i++) { p -= st; vec3 s = texture2D(tDiffuse, p).rgb; acc += max(s - 0.55, 0.0) * w; w *= 0.955; }
                   col += acc * uRays * 0.09 * vec3(0.85, 0.92, 1.0);
                 }
+                col = clamp(col, 0.0, 1.0);                                        // keep the grade stable on very bright light
                 float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
                 col = mix(vec3(l), col, 1.14);                                     // a little richer colour
                 col = mix(col * vec3(0.88, 0.97, 1.12), col * vec3(1.06, 1.0, 0.93), smoothstep(0.15, 0.85, l));   // teal shadows, warm highlights
@@ -477,6 +491,15 @@ function createFilm(canvas, Q, imgs) {
             cmd.material.opacity = ease(ck);
             fitCmd(lerp(1.12, 1.0, ease(span(t, T.command, T.end))));
             cmd.position.y = lerp(-1.4, 0.6, ease(span(t, T.command, T.end)));
+            // the planet's top rim in the picture sits 11% above the middle
+            sun.position.set(cmd.position.x, cmd.position.y + cmd.scale.y * 0.115, -59.5); streak.position.copy(sun.position); streak.position.z = -59.4;
+            const rise = ease(span(t, T.name - 0.25, T.name + 0.5)), glow = rise * (0.75 + 0.25 * Math.exp(-Math.max(0, t - T.name) * 1.6));
+            sunM.opacity = (t > T.command ? 1 : 0) * (0.08 * ease(span(t, T.welcome, T.name)) + glow * 0.75);
+            sun.scale.setScalar(3 + rise * 7 + punch * 2);
+            const sk = Math.max(ease(span(t, T.welcome + 0.25, T.welcome + 1.0)) * 0.35, glow);
+            strM.opacity = (t > T.command ? 1 : 0) * sk * 0.9;
+            streak.scale.set(18 + 95 * sk, 1.1 + 1.6 * glow, 1);
+            sunAt.copy(sun.position).applyMatrix4(camera.matrixWorld).project(camera);
         }
         // camera: slow cinematic drift, a little roll and shake in hyperspace
         shake = hyperK * (t < T.emerge ? 1 : 0);
@@ -498,7 +521,7 @@ function createFilm(canvas, Q, imgs) {
                     lx = lightV.x * 0.5 + 0.5; ly = lightV.y * 0.5 + 0.5;
                     rays = 0.3 + 0.9 * span(t, T.approach, T.enter);
                 } else if (t >= T.enter && t < T.command) rays = 0.8;
-                else if (t >= T.command) { lx = 0.52; ly = 0.6; rays = 0.22; }
+                else if (t >= T.command) { lx = sunAt.x * 0.5 + 0.5; ly = sunAt.y * 0.5 + 0.5; rays = 0.18 + 1.1 * ease(span(t, T.name - 0.2, T.name + 0.4)) * (0.6 + 0.4 * Math.exp(-Math.max(0, t - T.name) * 1.2)); }
                 grade.uniforms.uLight.value.set(clamp(lx, -0.5, 1.5), clamp(ly, -0.5, 1.5));
                 grade.uniforms.uRays.value = rays + punch * 0.5;
                 grade.uniforms.uTime.value = t;
@@ -606,7 +629,9 @@ async function run(opts) {
                 if (frames === 90 && slow > 40 && film.renderer.getPixelRatio() > 0.7) { film.renderer.setPixelRatio(Math.max(0.6, film.renderer.getPixelRatio() * 0.7)); film.resize(); }
                 const ft = Math.max(0, clock()); film.frame(ft, dt); window.__zvCineT = ft;
                 glitchFrame(ft, cv);
+                if (ft > T.command - 0.5) applyTitle(el, ft);
             };
+            el.classList.add('driven');
             raf = requestAnimationFrame(loop);
         } catch (e) {
             console.warn('[cosmic] WebGL film failed, using the still version', e);
@@ -634,6 +659,35 @@ async function run(opts) {
     }
     if (reduce) cue(3.2, () => finish());
     return ended;
+}
+
+// The epic opening: the title assembles letter by letter out of light from the middle outwards, an
+// anamorphic flare draws across it, and on the musical swell a shockwave and a shine roll through
+// as the sun rises over the planet — then your name and role settle in. Driven by the film clock.
+export function applyTitle(el, t) {
+    const w = el.querySelector('.wel'); if (!w) return;
+    const k1 = ease(span(t, T.welcome, T.welcome + 1.0)), hit = Math.max(0, t - T.name);
+    w.classList.toggle('k1', k1 > 0.01);
+    const k = w.querySelector('.k'), tt = w.querySelector('.t'), rule = w.querySelector('.rule'), n = w.querySelector('.n'), r = w.querySelector('.r');
+    k.style.opacity = k1; k.style.filter = `blur(${(1 - k1) * 8}px)`; k.style.transform = `translateY(${(1 - k1) * 10}px)`; k.style.letterSpacing = (0.55 + 0.15 * k1) + 'em';
+    tt.style.opacity = t >= T.welcome ? 1 : 0; tt.style.transform = `scale(${1 + 0.03 * (1 - ease(span(t, T.welcome, T.end)))})`;
+    const L = tt.querySelectorAll('i'), mid = (L.length - 1) / 2;
+    L.forEach((c, i) => {
+        const d = Math.abs(i - mid) / mid, st = T.welcome + 0.08 + d * 0.5, q = ease(span(t, st, st + 0.6));
+        c.style.opacity = q; c.style.filter = `blur(${(1 - q) * 14}px)`; c.style.transform = `translateY(${(1 - q) * 12}px) scale(${1 + (1 - q) * 0.45})`;
+    });
+    const glow = Math.exp(-hit * 1.4) * (t >= T.name ? 1 : 0);
+    tt.style.textShadow = `0 0 2px rgba(255,255,255,.7), 0 0 ${24 + glow * 40}px rgba(120,170,255,${0.55 + glow * 0.4}), 0 2px 10px rgba(0,0,0,.6)`;
+    const fl = tt.querySelector('.fl'), fk = ease(span(t, T.welcome + 0.3, T.welcome + 1.2));
+    fl.style.width = `${(fk * 70 + glow * 50)}vw`; fl.style.opacity = Math.min(1, fk * 0.45 + glow); fl.style.height = `${2 + glow * 2}px`;
+    const sh = tt.querySelector('.sh'), sk = span(t, T.name + 0.05, T.name + 1.15);
+    sh.style.left = `${-5 + sk * 100}%`; sh.style.opacity = Math.sin(Math.PI * sk);
+    const rg = tt.querySelector('.rg'), rk = span(t, T.name, T.name + 1.3);
+    rg.style.opacity = rk > 0 && rk < 1 ? (1 - rk) * 0.9 : 0; rg.style.transform = `scale(${0.15 + ease(rk) * 3})`;
+    rule.style.width = `calc(min(420px,60vw) * ${ease(span(t, T.welcome + 0.6, T.name + 0.2))})`;
+    const k2 = ease(span(t, T.name + 0.15, T.name + 1.2));
+    n.style.opacity = k2; n.style.transform = `translateY(${(1 - k2) * 8}px)`; n.style.letterSpacing = (0.4 - 0.18 * k2) + 'em';
+    r.style.opacity = ease(span(t, T.name + 0.6, T.name + 1.6));
 }
 
 // The "severed" moment (the soundtrack's sudden silence) and the hits after it: the picture is

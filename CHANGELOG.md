@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.10 — Sunrise intro, live command deck, random ascension
+
+- Real orbital-sunrise intro; holographic command-deck HUD with real Vault data; randomised ascension cuts across three real images.
+
 ## 26.7.9
 
 - Clean warp streaks; less washed-out finale shots; dip-to-black page hand-over.

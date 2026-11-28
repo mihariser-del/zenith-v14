@@ -1,4 +1,4 @@
-﻿const CACHE = 'zenith-v110';
+﻿const CACHE = 'zenith-v111';
 const URLS = [
   '/',
   '/app',

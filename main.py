@@ -47,10 +47,11 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.3"
+VERSION = "26.7.4"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    "26.7.4 Fixed: Zelpophai sometimes told people with unlimited videos (like the Owner and staff) that video wasn't available on their plan. It now knows they can make videos with no daily limit",
     "26.7.3 Fixed: while a file you attached is uploading, the send button now shows one neat spinner in its centre instead of a spinner squashed next to the arrow, and if an upload stalls for 3 minutes it stops and tells you instead of spinning forever",
     "26.7.2 The Vault entrance film now moves with the music like the original video: the stars cut in on the first hit, hyperspace kicks in on the next cut, the screen tears apart into a rainbow glitch as the music goes silent, and you drop out beside the station the instant it comes back, with ASCENSION on screen. Through the fast part every hit flashes the light and punches the camera, the entrance opens and you fly into the tunnel on the beat, and the command centre, your welcome and your name each arrive on their own musical moment",
     "26.7.1 The Vault entrance film now plays your own soundtrack. It's lined up with the pictures: the music's sudden silence lands just before you drop out of hyperspace, the quiet moment on the command-centre reveal, and the swell on your name, then it fades into the dashboard. If the track can't load, the built-in music plays instead",
@@ -225,6 +226,7 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    "26.7.4 Owner: tools_prompt video line treated limit None (unlimited) as falsy → \"NOT available on their plan\". Now None → \"available, with no daily limit\"; video_allowance() also reports enabled so a server-wide switch-off is described as temporary",
     "26.7.3 Owner: chat.js adds .busy/aria-busy to #send-btn during attachment upload (style.css hides the arrow svg, centres an 18px .snd-spin); uploadToServer raced against a 180 s timeout",
     "26.7.2 Owner: cosmic-ascension.js T re-timed from the original video's scene cuts (ffmpeg scene>0.25) and track onsets (film t = video t − 15.9 s); HITS list drives pulseAt() (bloom, exposure, FOV punch) and 90 ms slice/colour glitch bursts; new 2D glitch layer (makeGlitch) tears and rainbow-washes the WebGL frame across T.sever→T.emerge (the track's silence); ASCENSION caption from emerge to open",
     "26.7.1 Owner: static/audio/cosmic-ascension.mp3 = owner-supplied track (rights confirmed by the owner), cut 15.1–35.5 s of the original, 0.8 s fade-in, loudnorm -16 LUFS, 160 kbps. File time 0 = film time -0.8 s, so its 22.5 s silence ends exactly at T.emerge; started with an offset if it decodes late; preloaded with the pictures; built-in score is the fallback",

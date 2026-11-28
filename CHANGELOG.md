@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.4
+
+- AI capability list: unlimited video allowance (None) no longer reported as unavailable.
+
 ## 26.7.3
 
 - Send button: centred upload spinner (arrow hidden while busy); 180 s upload timeout.

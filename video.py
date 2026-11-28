@@ -250,7 +250,7 @@ async def video_allowance(db: AsyncSession, user) -> dict:
     tier = _tier(user)
     limit = (await _video_limit(db, user)) if _enabled() else 0
     used = await _used_today(db, user.id) if limit else 0
-    return {"tier": tier, "limit": limit, "left": None if limit is None else max(0, limit - used)}
+    return {"tier": tier, "limit": limit, "left": None if limit is None else max(0, limit - used), "enabled": _enabled()}
 
 
 async def _finish(db: AsyncSession, job: VideoJob, status: str, url: str = "", error: str = ""):

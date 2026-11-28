@@ -124,8 +124,13 @@ async def capabilities_prompt(db, user, chat_id=None) -> str:
         va = await video_allowance(db, user)
     except Exception:
         va = {"limit": 0, "left": 0}
-    if va["limit"]:
+    # 26.7.4: None means NO limit (owner, staff, unlimited plans) — it used to be read as "not available"
+    if va.get("enabled", True) and va["limit"] is None:
+        video_line = "available, with no daily limit"
+    elif va["limit"]:
         video_line = f"{va['left']} of {va['limit']} videos left today"
+    elif not va.get("enabled", True):
+        video_line = "switched off on the server right now — say it's temporarily unavailable"
     else:
         video_line = ("NOT available — guests must create an account first" if guest
                       else "NOT available on their plan — videos need Pro. Paid plans are not on sale yet (coming soon); "

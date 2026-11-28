@@ -53,6 +53,15 @@
             [987.8, 1318.5, 1975.5].forEach(function (f, k) { tone(a, t + k * 0.07, f, null, 0.6, 'sine', 0.07); });
             tone(a, t, 220, 880, 0.35, 'sawtooth', 0.015);
         },
+        glitch: function () {   // the PIN-to-film glitch cut: stuttering digital noise and blips
+            var a = ac(); if (!a) return; var t = a.currentTime + 0.01;
+            for (var i = 0; i < 14; i++) {
+                var at = t + i * 0.075 + Math.random() * 0.03;
+                if (Math.random() < 0.7) tick(a, at, 800 + Math.random() * 6000, 0.25 + Math.random() * 0.25);
+                if (Math.random() < 0.5) tone(a, at, 200 + Math.random() * 1800, 80 + Math.random() * 400, 0.05, 'square', 0.03);
+            }
+            tone(a, t + 0.95, 1400, 60, 0.3, 'sawtooth', 0.04);
+        },
         bad: function () {
             var a = ac(); if (!a) return; var t = a.currentTime + 0.01;
             tone(a, t, 180, 120, 0.22, 'square', 0.05); tone(a, t + 0.12, 150, 95, 0.26, 'square', 0.045);

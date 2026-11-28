@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.12 — Glitch-cut entry, real station shot, clearer ascension
+
+- PIN→film glitch transition with real images; orbit establishing shot; Zelpophai captions; clearer ascension.
+
 ## 26.7.11
 
 - Muted the bleat at the start of the Vault soundtrack.

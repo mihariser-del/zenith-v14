@@ -181,7 +181,7 @@ const VA = {
         const go = () => { if (went) return; went = true; try { sessionStorage.setItem('zv_arrive', JSON.stringify({ n: u.username || '', r: u.role === 'owner' ? 'OWNER' : 'ADMIN' })); } catch (e) {} window.location.replace('/vault?arrive=1'); };
         if (window.VaultCutscene) {
             // let the stars rush outwards and the card fly away for a moment, then dissolve into the film
-            setTimeout(() => VaultCutscene.play({ name: u.username, role: u.role === 'owner' ? 'OWNER' : 'ADMIN', hold: true }).then(go, go), 550);
+            setTimeout(() => VaultCutscene.play({ name: u.username, role: u.role === 'owner' ? 'OWNER' : 'ADMIN', hold: true }).then(go, go), 180);
             setTimeout(go, 40000);          // never get stuck if something goes badly wrong
         } else setTimeout(go, 750);
     },

@@ -21,18 +21,18 @@ import { RenderPass } from '../../vendor/three-0.160/RenderPass.js';
 import { UnrealBloomPass } from '../../vendor/three-0.160/UnrealBloomPass.js';
 import { OutputPass } from '../../vendor/three-0.160/OutputPass.js';
 import { ShaderPass } from '../../vendor/three-0.160/ShaderPass.js';
-import { Score } from './cosmic-audio.js?v=26.7.10';
-import { makeDeck, fetchStats } from './cosmic-deck.js?v=26.7.10';
+import { Score } from './cosmic-audio.js?v=26.7.12';
+import { makeDeck, fetchStats } from './cosmic-deck.js?v=26.7.12';
 
 const ART = '/static/img/cosmic/';
 // 26.7.8: the whole soundtrack (37 s) is used. Film time = soundtrack time = original video time + 0.99 s;
 // every shot starts on a cut in the original video, so picture and music move together.
-export const T = { fade: 0.8, reveal: 2.36, accel: 2.36, hyper: 4.39, hyperPeak: 5.6, emerge: 6.6, approach: 9.5, open: 11.9, enter: 12.62, command: 14.72, sunrise: 18.06, whiteFold: 21.52, sever: 23.52, ascend: 24.49, ring: 28.16, folded: 29.4, welcome: 29.8, name: 31.42, handover: 35.6, end: 37.0 };
+export const T = { fade: 1.25, reveal: 2.36, accel: 2.36, hyper: 4.39, hyperPeak: 5.6, emerge: 6.6, approach: 9.5, open: 11.9, enter: 12.62, command: 14.72, sunrise: 18.06, whiteFold: 21.52, sever: 23.52, ascend: 24.49, ring: 28.16, folded: 29.4, welcome: 29.8, name: 31.42, handover: 35.6, end: 37.0 };
 // the original video's cuts (each one a light/camera punch); the ascension tunnel cuts on the dense ones
 export const HITS = [2.36, 4.39, 6.6, 12.62, 14.72, 18.06, 18.22, 21.52, 21.66, 23.52, 23.92, 24.36, 24.49, 24.99, 25.12, 25.46, 25.86, 26.06, 26.22, 26.62, 26.82, 27.06, 27.42, 27.72, 28.16, 28.32, 28.49, 28.86, 29.16, 29.32, 29.4, 31.42];
 const CUTS = [24.49, 24.99, 25.46, 25.86, 26.22, 26.62, 27.06, 27.42, 27.72, 28.16];
 const pulseAt = (t) => { let p = 0; for (const h of HITS) { if (h > t) break; const d = t - h; if (d < 0.5) p = Math.max(p, Math.exp(-d / 0.11)); } return p; };
-export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png', 'band.jpg', 'white.jpg', 'prism.jpg', 'folded.jpg', 'intro.jpg', 'shards.jpg', 'neon.jpg'];
+export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png', 'band.jpg', 'white.jpg', 'prism.jpg', 'folded.jpg', 'intro.jpg', 'shards.jpg', 'neon.jpg', 'orbit.jpg', 'boot-iris.jpg', 'boot-circuit.jpg', 'boot-door.jpg'];
 export const TRACK = '/static/audio/cosmic-ascension-full.mp3?v=2';   // the owner's soundtrack (rights confirmed by the owner)
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -75,7 +75,8 @@ function pickQuality() {
 /* ───────────────────────────── overlay (DOM) ───────────────────────────── */
 const CSS = `
 #ca{position:fixed;inset:0;z-index:2147483000;background:#000;color:#e8ecf8;font-family:Inter,-apple-system,'Segoe UI',sans-serif;opacity:0;transition:opacity 1s cubic-bezier(.4,0,.2,1);user-select:none;-webkit-user-select:none;overflow:hidden}
-#ca.on{opacity:1} #ca.bye{opacity:0;transform:scale(1.06);transition:opacity 1.1s ease,transform 1.2s cubic-bezier(.5,0,.2,1)}
+#ca.on{opacity:1} #ca.boot{background:transparent;opacity:1;transition:none}
+#ca canvas.boot{position:absolute;inset:0;width:100%;height:100%;z-index:25;pointer-events:none} #ca.bye{opacity:0;transform:scale(1.06);transition:opacity 1.1s ease,transform 1.2s cubic-bezier(.5,0,.2,1)}
 #ca{will-change:opacity,transform}
 #ca canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ca .bars:before,#ca .bars:after{content:'';position:absolute;left:0;right:0;height:9vh;background:#000;z-index:3;transition:transform 1.4s cubic-bezier(.6,0,.2,1)}
@@ -198,7 +199,7 @@ function createFilm(canvas, Q, imgs) {
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 9000);
     const disposables = [];
     const tex = (img) => { if (!img) return null; const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.anisotropy = 4; disposables.push(t); return t; };
-    const [iNeb, iGal, iPlan, iStat, iCmd, iEmb, iBand, iWhite, iPrism, iFold, iIntro, iShards, iNeon] = imgs;
+    const [iNeb, iGal, iPlan, iStat, iCmd, iEmb, iBand, iWhite, iPrism, iFold, iIntro, iShards, iNeon, iOrbit] = imgs;
     const vh = (z) => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * z;   // visible height at distance z
 
     // deep-space backdrop that rides with the camera, with a slow drift
@@ -383,7 +384,8 @@ function createFilm(canvas, Q, imgs) {
         const W = Math.max(w, h * ia) * scale, H = W / ia;
         p.scale.set(W, H, 1); p.position.x = (ox || 0) * w; p.position.y = (oy || 0) * h;
     }
-    const pWhite = plate(iWhite, -58), pFold = plate(iFold, -56), pIntro = plate(iIntro, -55);
+    const pWhite = plate(iWhite, -58), pFold = plate(iFold, -56), pIntro = plate(iIntro, -55), pOrbit = plate(iOrbit, -55.5);
+    const DOCK = 9.0;   // 26.7.12: the real establishing shot of the station gives way to the 3-D approach here
     // 26.7.10: the ascension is cut at random — a new random schedule every time the film plays:
     // extra cuts between the beats, a random picture each time, zooming in or out, spinning, mirrored,
     // panned, a random colour, now and then an inverted or white flash frame
@@ -399,8 +401,8 @@ function createFilm(canvas, Q, imgs) {
             for (let k = 0; k < cutsIn.length - 1; k++) {
                 let pi = Math.floor(R() * ascPlates.length); if (pi === prev && ascPlates.length > 1) pi = (pi + 1 + Math.floor(R() * (ascPlates.length - 1))) % ascPlates.length; prev = pi;
                 const z0 = rnd(1.05, 1.45), zin = R() < 0.7;
-                ascSegs.push({ a: cutsIn[k], b: cutsIn[k + 1], p: ascPlates[pi], z0, z1: zin ? z0 * rnd(1.25, 1.8) : z0 * rnd(0.72, 0.88), r0: rnd(-0.6, 0.6), rv: rnd(-1.2, 1.2),
-                    fx: R() < 0.4 ? -1 : 1, fy: R() < 0.15 ? -1 : 1, px: rnd(-0.07, 0.07), py: rnd(-0.06, 0.06), hue: rnd(0, 6.28), inv: R() < 0.12, flash: R() < 0.12 });
+                ascSegs.push({ a: cutsIn[k], b: cutsIn[k + 1], p: ascPlates[pi], z0, z1: zin ? z0 * rnd(1.15, 1.45) : z0 * rnd(0.8, 0.9), r0: rnd(-0.45, 0.45), rv: rnd(-0.7, 0.7),
+                    fx: R() < 0.4 ? -1 : 1, fy: R() < 0.15 ? -1 : 1, px: rnd(-0.07, 0.07), py: rnd(-0.06, 0.06), hue: R() < 0.55 ? 0 : rnd(-0.7, 0.7), inv: R() < 0.05, flash: R() < 0.1 });   // mostly true colour, so the pictures read clearly
             }
         }
     }
@@ -538,12 +540,12 @@ function createFilm(canvas, Q, imgs) {
         core.scale.setScalar(700 + hyperK * 900 + Math.sin(t * 13) * 40);
 
         // the station sequence
-        world.visible = t > T.emerge - 0.05 && t < T.enter + 0.6;
+        world.visible = t > DOCK - 0.3 && t < T.enter + 0.6;
         if (world.visible) {
-            const k = span(t, T.emerge, T.enter);                       // 0 → 1 across the approach
-            const zz = lerp(-4600, -70, Math.pow(ease(k), 1.35));
-            station.position.set(lerp(260, 0, ease(k)), lerp(60, 0, ease(k)), zz);
-            station.rotation.z = lerp(-0.12, 0, ease(k));
+            const k = span(t, DOCK - 0.3, T.enter);                     // 0 → 1 across the approach (picks up where the real shot ends)
+            const zz = lerp(-1150, -70, Math.pow(ease(k), 1.2));
+            station.position.set(0, 0, zz);
+            station.rotation.z = lerp(-0.04, 0, ease(k));
             if (planet) { planet.position.z = lerp(-5600, -3900, k); planet.position.x = lerp(-2100, -2700, k); planet.visible = t < T.enter; }
             light.material.opacity = 0.22 + 0.5 * span(t, T.approach, T.enter);
             emM.opacity = 0.12 + 0.35 * span(t, T.approach, T.open) * (0.75 + 0.25 * Math.sin(t * 6));
@@ -598,6 +600,17 @@ function createFilm(canvas, Q, imgs) {
             pl.scale.x *= g.fx; pl.scale.y *= g.fy;
             pl.rotation.z = g.r0 + g.rv * (t - g.a) + (t > T.ring ? t * 1.4 : 0);
         }
+        // dropping out of hyperspace: a real wide shot of Zelpophai Station above its planet, pushing in on the hub
+        if (pOrbit) {
+            pOrbit.visible = t > T.emerge - 0.05 && t < DOCK + 0.35;
+            if (pOrbit.visible) {
+                const ok = span(t, T.emerge, DOCK + 0.3);
+                pOrbit.material.opacity = 1 - ease(span(t, DOCK - 0.15, DOCK + 0.3));
+                fit(pOrbit, lerp(1.04, 1.42, Math.pow(ok, 1.6)), 0, 0);
+                pOrbit.position.x = -(0.494 - 0.5) * pOrbit.scale.x; pOrbit.position.y = -(0.5 - 0.48) * pOrbit.scale.y;   // keep the hub in the middle
+                pOrbit.rotation.z = lerp(0.03, 0, ok);
+            }
+        }
         // the opening sunrise
         if (pIntro) {
             pIntro.visible = t < T.accel + 0.05;
@@ -637,16 +650,17 @@ function createFilm(canvas, Q, imgs) {
         camera.rotation.y = Math.sin(t * 0.17) * 0.015;
         camera.fov = 58 + hyperK * 14 + (t > T.enter && t < T.command ? 10 * Math.sin(span(t, T.enter, T.command) * Math.PI) : 0) - punch * (t < T.command ? 4 : 1.5);
         camera.updateProjectionMatrix();
-        renderer.toneMappingExposure = (t < T.accel ? 0.95 : t > T.folded ? 0.82 : t > T.ascend ? 0.66 : t > T.whiteFold ? 0.74 : 1.0) + (t > T.command && t < T.whiteFold ? 0.05 : 0) + punch * (t < T.command ? 0.35 : 0.12);
+        renderer.toneMappingExposure = (t < T.accel ? 0.95 : t > T.emerge && t < DOCK ? 0.78 : t > T.folded ? 0.82 : t > T.ascend ? 0.62 : t > T.whiteFold ? 0.74 : 1.0) + (t > T.command && t < T.whiteFold ? 0.05 : 0) + punch * (t < T.command ? 0.35 : 0.12);
         if (bloom) {
-            bloom.strength = (t < T.accel ? 0.7 : t < T.emerge ? lerp(0.75, 1.2, hyperK) : t < T.enter ? 0.7 + 0.6 * span(t, T.open, T.enter) : t < T.command ? 1.3 : t < T.whiteFold ? 0.45 : t < T.ascend ? 0.18 : t < T.folded ? 0.22 : 0.2) + punch * (t < T.command ? 0.9 : t < T.whiteFold ? 0.3 : 0.15);
+            bloom.strength = (t < T.accel ? 0.7 : t > T.emerge + 0.3 && t < DOCK ? 0.22 : t < T.emerge ? lerp(0.75, 1.2, hyperK) : t < T.enter ? 0.7 + 0.6 * span(t, T.open, T.enter) : t < T.command ? 1.3 : t < T.whiteFold ? 0.45 : t < T.ascend ? 0.18 : t < T.folded ? 0.12 : 0.2) + punch * (t < T.command ? 0.9 : t < T.whiteFold ? 0.3 : 0.15);
             bloom.radius = t < T.command ? 0.6 : 0.45;
             if (grade) {
                 // where the light shafts come from, and how strong they are, shot by shot
                 let rays = 0.12, lx = 0.5, ly = 0.5;
                 if (t < T.accel) { lx = iSunAt.x * 0.5 + 0.5; ly = iSunAt.y * 0.5 + 0.5; rays = 0.3 + 0.9 * ease(span(t, 0.5, T.accel)); }
                 else if (t >= T.accel && t < T.emerge) rays = 0.2 + 0.7 * hyperK;
-                else if (t >= T.emerge && t < T.enter) {
+                else if (t >= T.emerge && t < DOCK) { lx = 0.5; ly = 0.5; rays = 0.12; }
+                else if (t >= DOCK && t < T.enter) {
                     lightV.set(0, -9, 0).applyMatrix4(station.matrixWorld).project(camera);
                     lx = lightV.x * 0.5 + 0.5; ly = lightV.y * 0.5 + 0.5;
                     rays = 0.3 + 0.9 * span(t, T.approach, T.enter);
@@ -662,17 +676,18 @@ function createFilm(canvas, Q, imgs) {
                 // glitches: the SEVERED tear, and a short burst on every cut through the finale
                 let gl = 0;
                 if (t >= T.sever && t < T.ascend) gl = 0.55 + 0.45 * Math.abs(Math.sin(t * 23));
-                else if (t >= T.whiteFold - 0.1) for (const hh of HITS) { if (hh > t) break; if (hh >= T.whiteFold - 0.1 && t - hh < 0.12) gl = Math.max(gl, 1 - (t - hh) / 0.12); }
+                else if (t >= T.whiteFold - 0.1) for (const hh of HITS) { if (hh > t) break; if (hh >= T.whiteFold - 0.1 && t - hh < 0.12) gl = Math.max(gl, (t >= T.ascend && t < T.ring ? 0.5 : 1) * (1 - (t - hh) / 0.12)); }
                 if (t >= T.ring && t < T.folded) gl = Math.max(gl, 0.35 + 0.35 * Math.sin(t * 17));
                 grade.uniforms.uGlitch.value = gl;
                 grade.uniforms.uSeed.value = Math.floor(t * 24) / 24;
-                if (ascNow && t >= T.ascend) gl = Math.max(gl, 1 - (t - ascNow.a) / 0.1);
-                grade.uniforms.uHue.value = ascNow && t >= T.ascend && t < T.folded ? ascNow.hue + (t - ascNow.a) * 1.8 : 0;
+                if (ascNow && t >= T.ascend) gl = Math.max(gl, 0.7 * (1 - (t - ascNow.a) / 0.06));
+                grade.uniforms.uHue.value = ascNow && t >= T.ascend && t < T.folded ? ascNow.hue + (t - ascNow.a) * 0.35 : 0;
                 grade.uniforms.uInvert.value = ascNow && t >= T.ascend && t < T.ring && ascNow.inv ? 1 : 0;
                 grade.uniforms.uPoster.value = t >= T.sever && t < T.ascend ? 0.75 * (0.6 + 0.4 * Math.sin(t * 9)) : t >= T.ring && t < T.folded ? 0.85 : 0;
                 // the white-out that carries us from the rainbow ring into the folded city
                 grade.uniforms.uWhite.value = Math.max(t < T.folded ? 0.95 * ease(span(t, T.folded - 0.45, T.folded - 0.05)) : 0.95 * (1 - ease(span(t, T.folded, T.folded + 0.55))),
                     ascNow && ascNow.flash && t >= T.ascend && t < T.ring ? 0.8 * (1 - span(t, ascNow.a, ascNow.a + 0.12)) : 0,
+                    t > T.emerge - 0.08 && t < T.emerge + 0.35 ? 0.9 * (t < T.emerge ? span(t, T.emerge - 0.08, T.emerge) : 1 - span(t, T.emerge, T.emerge + 0.35)) : 0,
                     t > T.accel - 0.3 && t < T.accel + 0.25 ? 0.9 * (t < T.accel ? Math.pow(span(t, T.accel - 0.3, T.accel), 3) : 1 - span(t, T.accel, T.accel + 0.25)) : 0);   // the sunrise flares into the jump
             }
             composer.render(dt);
@@ -687,7 +702,7 @@ function createFilm(canvas, Q, imgs) {
     }
     // put every picture on the GPU once (called while the PIN is typed), so no shot hitches on first view
     function warm() {
-        const all = [pWhite, pFold, pIntro, cmd, ...ascPlates].filter(Boolean);
+        const all = [pWhite, pFold, pIntro, pOrbit, cmd, ...ascPlates].filter(Boolean);
         all.forEach((p) => { p.userData.v = p.visible; p.visible = true; });
         try { renderer.compile(scene, camera); if (composer) composer.render(0.016); else renderer.render(scene, camera); } catch (e) {}
         all.forEach((p) => { p.visible = p.userData.v; });
@@ -712,7 +727,7 @@ export function prepare() {
             const cv = document.createElement('canvas');
             const film = createFilm(cv, Q, imgs);
             await idle(); film.warm();
-            for (const t of [0.6, 1.8, 5.0, 8.0, 12.9, 15.5, 19.0, 22.5, 24.0, 24.8, 25.6, 26.4, 27.2, 28.7, 30.5, 32.5]) { await idle(); if (active) break; film.frame(t, 1 / 60); }
+            for (const t of [0.6, 1.8, 5.0, 7.2, 9.4, 12.9, 15.5, 19.0, 22.5, 24.0, 24.8, 25.6, 26.4, 27.2, 28.7, 30.5, 32.5]) { await idle(); if (active) break; film.frame(t, 1 / 60); }
             prepared = { Q, cv, film };
         } catch (e) { console.warn('[cosmic] prepare failed', e); }
         finally { preparing = null; }
@@ -763,7 +778,11 @@ async function run(opts) {
     const onKey = (e) => { e.stopPropagation(); if (e.key === 'Escape' || e.key === 's' || e.key === 'S') { e.preventDefault(); skip(); } else if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); };
     document.addEventListener('keydown', onKey, true);
 
-    requestAnimationFrame(() => el.classList.add('on'));     // the interface fades into darkness
+    // 26.7.12: PIN → film is a glitch-cut — the screen tears apart into flashes of real pictures (an iris
+    // scan, the vault lock opening, circuits lighting up), then cuts to black as the film begins
+    el.classList.add('boot', 'on');
+    try { window.VSFX && VSFX.glitch && VSFX.glitch(); } catch (e) {}
+    bootGlitch(el, T.fade).then(() => { el.classList.remove('boot'); el.querySelectorAll('canvas').forEach((c) => { c.style.visibility = ''; }); });
     try { opts.onStart && opts.onStart(); } catch (e) {}
 
     if (preparing) await Promise.race([preparing, new Promise((r) => setTimeout(r, 1500))]);
@@ -792,6 +811,7 @@ async function run(opts) {
         try {
             const imgs = pre ? null : (await Promise.race([imgsP, new Promise((r) => setTimeout(() => r(null), 6000))]) || await imgsP);
             const cv = pre ? pre.cv : document.createElement('canvas'); el.insertBefore(cv, el.firstChild);
+            if (el.classList.contains('boot')) cv.style.visibility = 'hidden';   // let the glitch tear over the PIN screen first
             const gcv = document.createElement('canvas'); gcv.className = 'gl'; cv.after(gcv);
             glitchFrame = makeGlitch(gcv);
             film = pre ? pre.film : createFilm(cv, Q, imgs);
@@ -872,9 +892,51 @@ export function applyTitle(el, t) {
     r.style.opacity = ease(span(t, T.name + 0.6, T.name + 1.6));
 }
 
+function bootGlitch(el, dur) {
+    return new Promise((done) => {
+        const cv = document.createElement('canvas'); cv.className = 'boot'; el.appendChild(cv);
+        const W = cv.width = Math.round(innerWidth / 1.5), H = cv.height = Math.round(innerHeight / 1.5), g = cv.getContext('2d');
+        const pics = ['boot-iris.jpg', 'boot-door.jpg', 'boot-circuit.jpg', 'intro.jpg', 'orbit.jpg'].map((f) => { const i = new Image(); i.src = ART + f; return i; });
+        const PAL = ['#ff2d55', '#30d5ff', '#b48cff', '#ffffff', '#7dffb3', '#ffd60a'];
+        const words = ['ACCESS GRANTED', 'ZELPOPHAI VAULT', 'DECRYPTING', 'IDENTITY VERIFIED', 'ZP-01 // UPLINK'];
+        const t0 = performance.now(); let pic = 0, nextSwap = 0, word = 0;
+        const cover = (img, sx, sy, sw, sh, dx, dy, dw, dh) => { try { g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); } catch (e) {} };
+        (function frame() {
+            const t = (performance.now() - t0) / 1000, k = Math.min(1, t / dur);
+            g.clearRect(0, 0, W, H);
+            if (t > nextSwap) { pic = (pic + 1 + Math.floor(Math.random() * 3)) % pics.length; word = Math.floor(Math.random() * words.length); nextSwap = t + 0.06 + Math.random() * 0.08; }
+            const img = pics[pic], ok = img.complete && img.naturalWidth;
+            // the screen tears into horizontal slices; more and more of them show the pictures
+            const rows = 18 + Math.floor(Math.random() * 10), rh = H / rows;
+            for (let r = 0; r < rows; r++) {
+                if (Math.random() > 0.25 + k * 0.9) continue;
+                const y = r * rh, h = rh * (0.6 + Math.random() * 0.9), dx = (Math.random() - 0.5) * W * 0.25 * (1 - k * 0.5);
+                if (ok && Math.random() < 0.85) {
+                    const iw = img.naturalWidth, ih = img.naturalHeight, sc = Math.max(W / iw, H / ih), sw = W / sc, sh = H / sc, sx = (iw - sw) / 2, sy = (ih - sh) / 2;
+                    cover(img, sx, sy + (y / H) * sh, sw, (h / H) * sh, dx, y, W, h);
+                    if (Math.random() < 0.35) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35; g.fillStyle = PAL[(Math.random() * 3) | 0]; g.fillRect(dx + (Math.random() - 0.5) * 30, y, W, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+                } else { g.fillStyle = Math.random() < 0.5 ? '#000' : PAL[(Math.random() * PAL.length) | 0]; g.globalAlpha = 0.85; g.fillRect(dx, y, W * (0.2 + Math.random() * 0.8), Math.max(2, h * 0.3)); g.globalAlpha = 1; }
+            }
+            // pixel blocks and an RGB-split word
+            for (let i = 0; i < 40; i++) { g.fillStyle = PAL[(Math.random() * PAL.length) | 0]; g.globalAlpha = 0.6; g.fillRect(Math.random() * W, Math.random() * H, 4 + Math.random() * 60, 2 + Math.random() * 6); }
+            g.globalAlpha = 1;
+            if (t > 0.12 && t < dur - 0.25) {
+                g.font = `600 ${Math.round(H * 0.06)}px Inter, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+                const tx = W / 2 + (Math.random() - 0.5) * 12, ty = H / 2;
+                g.fillStyle = 'rgba(255,40,90,.85)'; g.fillText(words[word], tx - 5, ty); g.fillStyle = 'rgba(40,220,255,.85)'; g.fillText(words[word], tx + 5, ty);
+                g.fillStyle = '#fff'; g.fillText(words[word], tx, ty);
+            }
+            if (Math.abs(t - dur * 0.45) < 0.04) { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, 0, W, H); }
+            g.fillStyle = '#000'; g.globalAlpha = Math.pow(Math.max(0, (k - 0.72) / 0.28), 1.5); g.fillRect(0, 0, W, H); g.globalAlpha = 1;   // into black
+            if (k < 1) requestAnimationFrame(frame); else { cv.remove(); done(); }
+        })();
+    });
+}
+
 // Captions (in the style of the original's chapter cards) and the rainbow ring, driven by the film clock
-const CAPS = [[T.emerge + 0.25, T.open - 0.2, 'ZELPOPHAI STATION', 'ORBITAL VAULT · SECTOR ZP-01'], [T.command + 0.5, T.whiteFold - 0.25, 'COMMAND DECK', 'ALL SYSTEMS ONLINE'],
-    [T.whiteFold + 0.4, T.sever - 0.05, 'TESSERACT', 'FOUR DIMENSIONS · ONE VAULT'], [T.sever, T.ascend - 0.02, 'SEVERED', 'SIGNAL LOST · RE-ROUTING'], [T.ascend + 0.05, T.ring - 0.05, 'ASCENSION', 'THROUGH THE LIGHT']];
+const CAPS = [[T.emerge + 0.25, T.open - 0.2, 'ZELPOPHAI STATION', 'ORBITAL VAULT · SECTOR ZP-01'], [T.command + 0.5, T.whiteFold - 0.25, 'ZELPOPHAI COMMAND', 'ALL SYSTEMS ONLINE'],
+    [T.whiteFold + 0.4, T.sever - 0.05, 'ZELPOPHAI CORE', 'WHERE EVERY CONVERSATION LIVES'], [T.sever, T.ascend - 0.02, 'DECRYPTING', 'BREAKING THE ZELPOPHAI SEAL'],
+    [T.ascend + 0.05, T.ring - 0.05, 'ASCENDING TO ZELPOPHAI', 'THROUGH THE LIGHT · INTO THE VAULT']];
 function makeDrive(capEl, ringEl) {
     let cur = -1; const b = capEl.querySelector('b'), sm = capEl.querySelector('small');
     return function (t) {

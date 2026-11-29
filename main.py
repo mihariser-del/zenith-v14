@@ -47,10 +47,15 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.13"
+VERSION = "26.7.14"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    {"version": "26.7.14", "date": "2026-11-29", "changes": [
+        "Vault film: press Space (or Esc) to skip it at any time.",
+        "Vault film: the original Zelpophai Station is back for the approach and door opening.",
+        "Vault film: a new ending — you dive into the ring of light, then a 'Vault Unlocked' card welcomes you back before the Vault opens.",
+    ]},
     "26.7.13 Vault film: only one Zelpophai Station now — after the jump you see the real station above its planet, drift towards it, then dive straight into its glowing hub. That opens into a new wormhole: a twisting tunnel whose walls are made of real galaxies and nebulae, with rings of light rushing past and a bright light at the far end, which delivers you onto the command deck. The glitch cut from the PIN into the film now lasts about twice as long. And it runs much more smoothly: the film was drawing up to six million pixels every frame on high-resolution screens; it now works to a fixed budget, keeps lowering the resolution automatically if your computer can't keep up, and uses a lighter light-ray effect and fewer page updates while it plays",
     "26.7.12 Vault film: entering the right PIN now glitch-cuts into the film — the screen tears apart into flashes of real pictures (a biometric scanner, the vault lock opening, circuits lighting up, the station) with ACCESS GRANTED / DECRYPTING flickering through and a burst of digital sound, then cuts to black. Dropping out of hyperspace now cuts to a real wide shot of Zelpophai Station above its planet with the sun flaring behind it, pushing in on the glowing hub before flowing into the approach to the entrance. The ascension pictures are clearer (mostly true colour, gentler zooms and spins, shorter glitches), and the captions are Zelpophai's own: ZELPOPHAI COMMAND, ZELPOPHAI CORE, DECRYPTING — BREAKING THE ZELPOPHAI SEAL, and ASCENDING TO ZELPOPHAI",
     "26.7.11 Removed the odd bleating sound at the very start of the Vault film's soundtrack — it now starts in silence and the music comes in cleanly",
@@ -235,6 +240,9 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    {"version": "26.7.14", "date": "2026-11-29", "changes": [
+        "Owner: Vault film 26.7.14 — Space skips; original 3D station restored (orbit photo plate and hub sprite retired); new outro (ring dive, white-out, VAULT UNLOCKED end card); film now 37.5 s.",
+    ]},
     "26.7.13 Owner: lag cause — EffectComposer ran at Q.dpr (up to 1.75) so render + bloom + 40-sample light-shaft grade at ~3360×1890; the old adaptive step only changed renderer.pixelRatio, which the composer ignores. Now: pixel budget 2.1M/1.2M/0.6M px by tier, setScale() changes renderer and composer together, re-checked every second (avg frame > 22 ms → ×0.82), shafts 18/10 samples, 4500 stars on tier 2, no per-frame letter-spacing/blur on DOM text, deck feed only re-rendered when a character is added. 3-D station + planet removed (world.visible=false); orbit.jpg push 1.04→1.32→9× into the hub; wormhole = camera-attached ShaderMaterial (band.jpg/nebula.jpg as repeating wall textures, twist, ribs, streaks) replacing the torus tunnel. T.fade 1.25→2.6 s (VSFX.glitch(dur))",
     "26.7.12 Owner: bootGlitch() (2D canvas over the PIN screen for T.fade = 1.25 s, slices of boot-*.jpg/intro/orbit, RGB-split words, fade to black; WebGL canvas hidden until it ends) + VSFX.glitch(); film started 180 ms after success. orbit.jpg plate from T.emerge to DOCK = 9.0 s, hub kept centred, dissolving into the 3-D station (now approached from z −1150, centred). Ascension: hue offsets mostly 0, invert 5%, zoom 1.15–1.45×, cut glitch 60 ms at 0.7. New CAPS wording",
     "26.7.11 Owner: cosmic-ascension-full.mp3 re-encoded with the first 0.58 s muted (a rising harmonic tone from the recording) and an 80 ms fade-in; timing unchanged; TRACK ?v=2",

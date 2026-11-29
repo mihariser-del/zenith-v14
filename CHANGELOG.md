@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 26.7.14 — 2026-11-29
+- Vault film: Space/Esc/S skips.
+- Original 3D Zelpophai Station restored for emerge → door; orbit plate and hub sprite removed.
+- New outro: dive into the folded city's ring, white-out, "VAULT UNLOCKED" end card with emblem and ripples; hand-over at 36.7 s.
+
 ## 26.7.13 — One station, wormhole, longer glitch cut, lag fix
 
 - Pixel budget + working adaptive resolution; single real station with hub dive; shader wormhole; 2.6 s glitch cut.

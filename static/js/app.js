@@ -302,8 +302,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.body.classList.add('admin-gold');
         const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = '#FFD700';
     }
+    window.ZP_IS_GUEST = isGuest;
     if (isGuest) {
-        showToast('Guest mode — some features limited', '');
+        showToast('Guest mode — chats aren\'t saved', '');
+        // 26.7.15: a clear note above the chat list — guest chats vanish when you leave
+        (() => { const l = $('chat-list'); if (!l || document.getElementById('zp-guest-note')) return;
+            const n = document.createElement('div'); n.id = 'zp-guest-note';
+            n.style.cssText = 'margin:6px 10px 8px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.4;color:var(--text-secondary,#9aa3b5);background:rgba(120,140,255,.08);border:1px solid rgba(120,140,255,.18)';
+            n.textContent = 'Guest chats aren\'t saved — they disappear when you leave. Create a free account to keep them.';
+            l.parentNode.insertBefore(n, l); })();
         ['memory-btn','kb-btn','files-btn','security-btn','code-btn'].forEach(id => { const el=$(id); if(el) { el.style.opacity='0.5'; el.title='Not available for guests'; } });
     }
     function requireLogin() { if (isGuest) { showToast('Access restricted please login to use', 'error'); return false; } return true; }
@@ -894,7 +901,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('logout-btn').addEventListener('click', async () => {
         let ok;
         if (isGuest) {
-            ok = await showConfirm('End guest session?', "Using log out will permanently delete this guest account and all its messages. They cannot be recovered. Continue?", false);
+            ok = await showConfirm('End guest session?', "Guest chats aren't saved — logging out deletes them for good. Continue?", false);
         } else {
             ok = await showConfirm('Log out?', 'Are you sure you want to log out?', false);
         }

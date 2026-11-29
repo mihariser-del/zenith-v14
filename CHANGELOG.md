@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.15 — 2026-11-29
+- Guest chats are not kept: reset on each new visit (tab), wiped on logout, idle ones purged after 60 min.
+- Vault film station shot in high quality: photographic star field and planet, 2800px station with slow ring spin, sharper texture filtering.
+
 ## 26.7.14 — 2026-11-29
 - Vault film: Space/Esc/S skips.
 - Original 3D Zelpophai Station restored for emerge → door; orbit plate and hub sprite removed.

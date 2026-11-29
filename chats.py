@@ -125,6 +125,59 @@ async def create_chat(request: Request, db: AsyncSession = Depends(get_db)):
     return {"chat": ChatResponse.model_validate(chat)}
 
 
+# 26.7.15: guest chats are not kept. A guest's chats only live for the visit: a new visit (new tab)
+# starts empty, logging out wipes them, and anything left behind is purged after an hour of quiet.
+GUEST_CHAT_TTL_MIN = 60
+
+
+async def wipe_guest_chats(db, user_id: int) -> int:
+    """Delete every chat (and, through the cascade, every message) a guest owns."""
+    chats = (await db.execute(select(Chat).where(Chat.user_id == user_id))).scalars().all()
+    for c in chats:
+        await db.delete(c)
+    if chats:
+        await db.commit()
+    return len(chats)
+
+
+@router.post("/guest-reset")
+async def guest_reset(request: Request, db: AsyncSession = Depends(get_db)):
+    """Called when a guest opens the app: their earlier chats are gone, nothing carries over."""
+    from limits import _is_guest
+    user = await get_current_user_from_cookie(request, db)
+    if not _is_guest(user):
+        return {"deleted": 0}
+    return {"deleted": await wipe_guest_chats(db, user.id)}
+
+
+async def purge_idle_guest_chats() -> int:
+    """Remove guest chats nobody has touched for GUEST_CHAT_TTL_MIN minutes."""
+    from datetime import timedelta
+    from database import async_session, User
+    cut = datetime.now(timezone.utc) - timedelta(minutes=GUEST_CHAT_TTL_MIN)
+    async with async_session() as db:
+        rows = (await db.execute(select(Chat).join(User, User.id == Chat.user_id).where(
+            User.username.like("guest\\_%", escape="\\"), Chat.updated_at < cut))).scalars().all()
+        for c in rows:
+            await db.delete(c)
+        if rows:
+            await db.commit()
+        return len(rows)
+
+
+async def guest_purge_loop():
+    import asyncio
+    await asyncio.sleep(60)
+    while True:
+        try:
+            n = await purge_idle_guest_chats()
+            if n:
+                print(f"[guest] removed {n} idle guest chat(s)")
+        except Exception as e:
+            print(f"[guest] purge skipped: {e}")
+        await asyncio.sleep(600)
+
+
 def _new_link_id():
     """Generate a unique, unguessable per-chat link id (like ChatGPT's /c/<uuid>)."""
     import secrets

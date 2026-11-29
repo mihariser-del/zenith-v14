@@ -21,8 +21,8 @@ import { RenderPass } from '../../vendor/three-0.160/RenderPass.js';
 import { UnrealBloomPass } from '../../vendor/three-0.160/UnrealBloomPass.js';
 import { OutputPass } from '../../vendor/three-0.160/OutputPass.js';
 import { ShaderPass } from '../../vendor/three-0.160/ShaderPass.js';
-import { Score } from './cosmic-audio.js?v=26.7.14';
-import { makeDeck, fetchStats } from './cosmic-deck.js?v=26.7.14';
+import { Score } from './cosmic-audio.js?v=26.7.15';
+import { makeDeck, fetchStats } from './cosmic-deck.js?v=26.7.15';
 
 const ART = '/static/img/cosmic/';
 // 26.7.8: the whole soundtrack (37 s) is used. Film time = soundtrack time = original video time + 0.99 s;
@@ -32,7 +32,7 @@ export const T = { fade: 2.6, reveal: 2.36, accel: 2.36, hyper: 4.39, hyperPeak:
 export const HITS = [2.36, 4.39, 6.6, 12.62, 14.72, 18.06, 18.22, 21.52, 21.66, 23.52, 23.92, 24.36, 24.49, 24.99, 25.12, 25.46, 25.86, 26.06, 26.22, 26.62, 26.82, 27.06, 27.42, 27.72, 28.16, 28.32, 28.49, 28.86, 29.16, 29.32, 29.4, 31.42];
 const CUTS = [24.49, 24.99, 25.46, 25.86, 26.22, 26.62, 27.06, 27.42, 27.72, 28.16];
 const pulseAt = (t) => { let p = 0; for (const h of HITS) { if (h > t) break; const d = t - h; if (d < 0.5) p = Math.max(p, Math.exp(-d / 0.11)); } return p; };
-export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png', 'band.jpg', 'white.jpg', 'prism.jpg', 'folded.jpg', 'intro.jpg', 'shards.jpg', 'neon.jpg', 'boot-iris.jpg', 'boot-circuit.jpg', 'boot-door.jpg'];
+export const ASSETS = ['nebula.jpg', 'galaxy.webp', 'planet.webp', 'station.webp', 'command.jpg', 'emblem.png', 'band.jpg', 'white.jpg', 'prism.jpg', 'folded.jpg', 'intro.jpg', 'shards.jpg', 'neon.jpg', 'boot-iris.jpg', 'boot-circuit.jpg', 'boot-door.jpg', 'space-hq.jpg', 'planet-hq.webp', 'station-hq.webp'];
 export const TRACK = '/static/audio/cosmic-ascension-full.mp3?v=2';   // the owner's soundtrack (rights confirmed by the owner)
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -207,8 +207,12 @@ function createFilm(canvas, Q, imgs) {
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 9000);
     const disposables = [];
-    const tex = (img) => { if (!img) return null; const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.anisotropy = 4; disposables.push(t); return t; };
-    const [iNeb, iGal, iPlan, iStat, iCmd, iEmb, iBand, iWhite, iPrism, iFold, iIntro, iShards, iNeon] = imgs; const iOrbit = null;
+    const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+    const tex = (img) => { if (!img) return null; const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.anisotropy = Math.min(16, maxAniso); t.minFilter = THREE.LinearMipmapLinearFilter; disposables.push(t); return t; };
+    const [iNeb, iGal, iPlan0, iStat0, iCmd, iEmb, iBand, iWhite, iPrism, iFold, iIntro, iShards, iNeon] = imgs; const iOrbit = null;
+    // 26.7.15: high-quality pictures for the station shot (sharper station, a real photographic planet and star field)
+    const pick = (f) => imgs[ASSETS.indexOf(f)] || null;
+    const iSpace = pick('space-hq.jpg'), iPlan = pick('planet-hq.webp') || iPlan0, iStat = (Q.tier >= 1 && pick('station-hq.webp')) || iStat0;
     const vh = (z) => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * z;   // visible height at distance z
 
     // deep-space backdrop that rides with the camera, with a slow drift
@@ -219,6 +223,14 @@ function createFilm(canvas, Q, imgs) {
         const m = new THREE.MeshBasicMaterial({ map: tex(iNeb), transparent: true, opacity: 0, depthWrite: false, toneMapped: true });
         neb = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(w, h * camera.aspect * 1.25), h), m); neb.position.z = -6000; back.add(neb); neb.renderOrder = -3;
         disposables.push(neb.geometry, m);
+    }
+    // 26.7.15: a crisp photographic Milky Way behind the station shot
+    let space = null;
+    if (iSpace) {
+        const h = vh(6000) * 1.15, w = h * (iSpace.width / iSpace.height);
+        const m = new THREE.MeshBasicMaterial({ map: tex(iSpace), transparent: true, opacity: 0, depthWrite: false });
+        space = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(w, h * camera.aspect * 1.15), h), m); space.position.z = -5990; back.add(space); space.renderOrder = -3;
+        disposables.push(space.geometry, m);
     }
     // 26.7.5: a glittering galactic band in front of the nebula, drifting at its own depth (parallax)
     let band = null;
@@ -316,16 +328,18 @@ function createFilm(canvas, Q, imgs) {
     const world = new THREE.Group(); scene.add(world); world.visible = false;
     let planet = null;
     if (iPlan) {
-        const m = new THREE.MeshBasicMaterial({ map: tex(iPlan), transparent: true, depthWrite: false });
-        const s = 2600; planet = new THREE.Mesh(new THREE.PlaneGeometry(s * iPlan.width / iPlan.height, s), m);
+        const m = new THREE.MeshBasicMaterial({ map: tex(iPlan), transparent: true, depthWrite: false, color: iPlan === iPlan0 ? 0xffffff : 0x9ea4b0 });   // the photo planet is toned down so its sunlit side doesn't bloom out
+        const s = iPlan === iPlan0 ? 2600 : 2900; planet = new THREE.Mesh(new THREE.PlaneGeometry(s * iPlan.width / iPlan.height, s), m);
         planet.position.set(-2300, -900, -5200); world.add(planet); disposables.push(planet.geometry, m);
     }
     const station = new THREE.Group(); world.add(station);
+    const ringSpin = new THREE.Group(); ringSpin.position.y = -9; station.add(ringSpin);
     let stW = 1200;
     if (iStat) {
         const m = new THREE.MeshBasicMaterial({ map: tex(iStat), transparent: true, depthWrite: false, color: 0xc9ccd4 });   // a touch darker so the bloom only catches the lights
         const s = 1200; stW = s * iStat.width / iStat.height;
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(stW, s), m); station.add(mesh); disposables.push(mesh.geometry, m);
+        // the ring turns slowly around its hub, like a real rotating station (the door stays still)
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(stW, s), m); mesh.position.y = 9; ringSpin.add(mesh); disposables.push(mesh.geometry, m);
     }
     const lightTex = glowTexture([[0, 'rgba(255,255,255,1)'], [0.2, 'rgba(220,232,255,.95)'], [0.45, 'rgba(130,160,255,.4)'], [1, 'rgba(0,0,0,0)']]);
     disposables.push(lightTex);
@@ -543,8 +557,10 @@ function createFilm(canvas, Q, imgs) {
         const punch = pulseAt(t);
         // backdrop
         const reveal = ease(span(t, T.reveal, T.reveal + 0.5));   // the stars cut in on the beat
-        if (neb) { neb.material.opacity = reveal * (1 - hyperK * 0.75) * (t > T.enter + 0.2 ? 0 : 1); neb.rotation.z = t * 0.004; neb.position.x = Math.sin(t * 0.07) * 60; }
-        if (band) { band.material.opacity = reveal * 0.85 * (1 - hyperK * 0.85) * (t > T.enter + 0.2 ? 0 : 1); band.position.x = Math.sin(t * 0.09) * 140 - t * 6; band.rotation.z = -0.04 + t * 0.002; }
+        const spaceK = space ? span(t, T.emerge - 0.4, T.emerge + 0.3) * (1 - span(t, T.enter - 0.1, T.enter + 0.2)) : 0;
+        if (space) { space.visible = spaceK > 0.001; space.material.opacity = spaceK; space.position.x = Math.sin(t * 0.07) * 60; space.rotation.z = -0.02 + t * 0.002; }
+        if (neb) { neb.material.opacity = reveal * (1 - hyperK * 0.75) * (1 - spaceK) * (t > T.enter + 0.2 ? 0 : 1); neb.rotation.z = t * 0.004; neb.position.x = Math.sin(t * 0.07) * 60; }
+        if (band) { band.material.opacity = reveal * 0.85 * (1 - hyperK * 0.85) * (1 - 0.8 * spaceK) * (t > T.enter + 0.2 ? 0 : 1); band.position.x = Math.sin(t * 0.09) * 140 - t * 6; band.rotation.z = -0.04 + t * 0.002; }
         {   // golden dust
             const dv = v * (hyperK > 0.5 ? 0.4 : 0.9);
             for (let i = 0; i < DN; i++) { let z = DP[i * 3 + 2] + dv * dt; if (z > -8) { dust(i, false); z = DP[i * 3 + 2]; } DP[i * 3 + 2] = z; }
@@ -584,6 +600,7 @@ function createFilm(canvas, Q, imgs) {
             const zz = lerp(-4600, -70, Math.pow(ease(k), 1.35));
             station.position.set(lerp(260, 0, ease(k)), lerp(60, 0, ease(k)), zz);
             station.rotation.z = lerp(-0.12, 0, ease(k));
+            ringSpin.rotation.z = (t - T.emerge) * 0.07;
             if (planet) { planet.position.z = lerp(-5600, -3900, k); planet.position.x = lerp(-2100, -2700, k); planet.visible = t < T.enter; }
             light.material.opacity = 0.22 + 0.5 * span(t, T.approach, T.enter);
             emM.opacity = 0.12 + 0.35 * span(t, T.approach, T.open) * (0.75 + 0.25 * Math.sin(t * 6));

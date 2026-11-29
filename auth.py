@@ -903,7 +903,15 @@ async def delete_my_account(request: Request, response: Response, db: AsyncSessi
 
 
 @router.post("/logout")
-async def logout(response: Response):
+async def logout(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    # 26.7.15: a guest's chats aren't kept — logging out wipes them.
+    try:
+        user = await get_current_user_from_cookie(request, db)
+        if user and user.username.startswith("guest_"):
+            from chats import wipe_guest_chats
+            await wipe_guest_chats(db, user.id)
+    except Exception:
+        pass
     response.delete_cookie("zenith_token")
     return {"message": "Logged out"}
 

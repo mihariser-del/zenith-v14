@@ -47,10 +47,14 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.14"
+VERSION = "26.7.15"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    {"version": "26.7.15", "date": "2026-11-29", "changes": [
+        "Guest chats are no longer saved: each new visit starts fresh, logging out deletes them, and leftovers are cleared after an hour.",
+        "Vault film: the Zelpophai Station shot is now high quality — a sharper station that slowly turns, a real photographic planet and a crisp Milky Way.",
+    ]},
     {"version": "26.7.14", "date": "2026-11-29", "changes": [
         "Vault film: press Space (or Esc) to skip it at any time.",
         "Vault film: the original Zelpophai Station is back for the approach and door opening.",
@@ -240,6 +244,9 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    {"version": "26.7.15", "date": "2026-11-29", "changes": [
+        "Owner: guest chats are temporary — POST /api/chats/guest-reset (called once per tab via sessionStorage zp_guest_visit), logout wipes a guest's chats, guest_purge_loop deletes guest chats idle 60 min (every 10 min); sidebar note for guests. Film: space-hq.jpg backdrop, planet-hq.webp, station-hq.webp (2800px, tier>=1), max anisotropy + mipmaps, ring spins around the hub.",
+    ]},
     {"version": "26.7.14", "date": "2026-11-29", "changes": [
         "Owner: Vault film 26.7.14 — Space skips; original 3D station restored (orbit photo plate and hub sprite retired); new outro (ring dive, white-out, VAULT UNLOCKED end card); film now 37.5 s.",
     ]},
@@ -406,6 +413,8 @@ async def lifespan(app: FastAPI):
     await _invite_migrate()
     vault_tasks = [asyncio.create_task(backup_loop()), asyncio.create_task(alert_loop())]
     asyncio.create_task(_indexnow_ping())
+    from chats import guest_purge_loop as _guest_purge
+    asyncio.create_task(_guest_purge())   # guest chats are not kept (26.7.15)
     try:
         await _resume_videos()   # keep watching clips that were rendering during a restart
     except Exception as e:

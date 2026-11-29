@@ -88,6 +88,11 @@ const Chat = {
 
     async init() {
         this.initScrollButton();
+        // 26.7.15: guest chats aren't saved — each new visit (new tab) starts with an empty chat list
+        if (window.ZP_IS_GUEST) {
+            let here = false; try { here = sessionStorage.getItem('zp_guest_visit') === '1'; } catch (e) {}
+            if (!here) { try { await api('/api/chats/guest-reset', { method: 'POST' }); sessionStorage.setItem('zp_guest_visit', '1'); } catch (e) {} }
+        }
         const { chats } = await api('/api/chats');
         this.chats = {};
         chats.forEach(c => this.chats[c.id] = c);

@@ -78,7 +78,7 @@
           let opened = false; const openOnce = () => { if (!opened) { opened = true; open(); } };
           // the dashboard is drawn behind the film during a calm, still shot (not during the jump, which made it stutter)
           setTimeout(() => VaultCutscene.play({ name: me.username || '', role: me.role === 'owner' || S.owner ? 'OWNER' : 'ADMIN', onMid: openOnce }).then(openOnce, openOnce), 180);
-        } else open();
+        } else setTimeout(open, 450);   // 26.7.17: no film — the card flies away, then the dashboard
       };
       $('pin-go').onclick = go;
       $('pin').onkeydown = (e) => { if (e.key === 'Enter') go(); };

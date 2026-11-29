@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.17 — 2026-11-29
+- Vault entrance film removed: the PIN page and the /vault lock screen open the dashboard directly. Film files kept for a possible return.
+
 ## 26.7.16 — 2026-11-29
 - One-time clean-up: every saved guest chat is deleted at startup (runs once, flag `guest_chats_wiped_v1`).
 

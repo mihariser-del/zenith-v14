@@ -47,10 +47,13 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.16"
+VERSION = "26.7.17"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    {"version": "26.7.17", "date": "2026-11-29", "changes": [
+        "The Vault entrance film has been removed — after your PIN, the Vault opens straight away.",
+    ]},
     {"version": "26.7.16", "date": "2026-11-29", "changes": [
         "All guest chats saved before the last update have now been deleted.",
     ]},
@@ -247,6 +250,9 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    {"version": "26.7.17", "date": "2026-11-29", "changes": [
+        "Owner: vault-cutscene.js no longer loaded on /app/vault-auth or /vault (PIN sounds and star burst kept; files left in static/js/cosmic so it can be restored).",
+    ]},
     {"version": "26.7.16", "date": "2026-11-29", "changes": [
         "Owner: one-time startup wipe of every guest chat (setting guest_chats_wiped_v1), then the normal idle purge carries on.",
     ]},

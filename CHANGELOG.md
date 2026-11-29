@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.18 — 2026-11-29
+- Vault unlock without zoom: no star warp, no card scale-out, dashboard fades in (.35 s); PIN page redirects to /vault directly.
+
 ## 26.7.17 — 2026-11-29
 - Vault entrance film removed: the PIN page and the /vault lock screen open the dashboard directly. Film files kept for a possible return.
 

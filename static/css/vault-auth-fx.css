@@ -112,6 +112,6 @@ body.va-page.va-unlocking .vault-welcome-card { animation: vaOut .7s .1s ease-in
 .lockscreen .lock-box, .lockscreen .va-top { transition: transform .85s cubic-bezier(.6,0,.2,1), opacity .7s ease; will-change: transform, opacity; }
 .lockscreen.leaving .lock-box { transform: scale(1.14); opacity: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .lockscreen.leaving .va-top { opacity: 0; }
-#zv.zv-enter { animation: zvEnter 1.25s cubic-bezier(.2,.7,.2,1) both; }
-@keyframes zvEnter { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }   /* opacity + scale only: blurring the whole dashboard made it stutter */
+#zv.zv-enter { animation: zvEnter .35s ease both; }
+@keyframes zvEnter { from { opacity: 0; } to { opacity: 1; } }   /* 26.7.18: a plain fade, no zoom */   /* opacity + scale only: blurring the whole dashboard made it stutter */
 @media (prefers-reduced-motion: reduce) { #zv.zv-enter { animation-duration: .01s; } .lockscreen.leaving .lock-box { transition-duration: .01s; } }

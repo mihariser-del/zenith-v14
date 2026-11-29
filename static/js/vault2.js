@@ -70,15 +70,13 @@
         const box = document.querySelector('#lockscreen .lock-box'); if (box) box.classList.add('ok');
         $('pin').disabled = true; $('pin').blur();
         if (window.VSFX) VSFX.ok();
-        if (window.VAFX && VAFX.warp) VAFX.warp();
-        $('lockscreen').classList.add('leaving');            // the card flies away as the stars rush outwards
         const open = () => { $('lockscreen').hidden = true; $('lockscreen').classList.remove('leaving'); if (box) box.classList.remove('ok'); $('pin-go').disabled = false; busy = false; unlockWait = null; resolve(); };
         if (window.VaultCutscene) {
           const me = S.me || {};
           let opened = false; const openOnce = () => { if (!opened) { opened = true; open(); } };
           // the dashboard is drawn behind the film during a calm, still shot (not during the jump, which made it stutter)
           setTimeout(() => VaultCutscene.play({ name: me.username || '', role: me.role === 'owner' || S.owner ? 'OWNER' : 'ADMIN', onMid: openOnce }).then(openOnce, openOnce), 180);
-        } else setTimeout(open, 450);   // 26.7.17: no film — the card flies away, then the dashboard
+        } else setTimeout(open, 300);   // 26.7.18: no film and no zoom — a quick green confirm, then the dashboard
       };
       $('pin-go').onclick = go;
       $('pin').onkeydown = (e) => { if (e.key === 'Enter') go(); };

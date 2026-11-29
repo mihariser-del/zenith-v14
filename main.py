@@ -47,10 +47,13 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.17"
+VERSION = "26.7.18"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    {"version": "26.7.18", "date": "2026-11-29", "changes": [
+        "Vault unlock: no more zooming — after a correct PIN the dots turn green and the Vault opens with a quick fade.",
+    ]},
     {"version": "26.7.17", "date": "2026-11-29", "changes": [
         "The Vault entrance film has been removed — after your PIN, the Vault opens straight away.",
     ]},
@@ -250,6 +253,9 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    {"version": "26.7.18", "date": "2026-11-29", "changes": [
+        "Owner: removed VAFX.warp star rush, PIN card scale-out (va-unlocking / .leaving) and the dashboard zoom-in (zvEnter is now a .35 s fade); PIN page goes straight to /vault (no black arrival frame).",
+    ]},
     {"version": "26.7.17", "date": "2026-11-29", "changes": [
         "Owner: vault-cutscene.js no longer loaded on /app/vault-auth or /vault (PIN sounds and star burst kept; files left in static/js/cosmic so it can be restored).",
     ]},

@@ -170,20 +170,19 @@ const VA = {
         this._done = true;
         const d = $('va-dots'); if (d) d.classList.add('ok');
         $('va-sub').textContent = 'Unlocked — opening the Vault…';
-        if (window.VAFX) { VAFX.burst('34,197,94'); VAFX.warp && VAFX.warp(); }
+        if (window.VAFX) VAFX.burst('34,197,94');   // 26.7.18: no zoom/warp — a quick green confirm, then straight in
         if (window.VSFX) VSFX.ok();
-        document.body.classList.add('va-unlocking');
         // 26.7: Cosmic Ascension. It only ever starts here, after the server accepted the PIN and
         // handed back a token (stored above). It keeps its last frame (hold) while we move on to
         // /vault, which shows the same frame and fades into the dashboard once the token checks out.
         const u = this._user || {};
         let went = false;
-        const go = () => { if (went) return; went = true; try { sessionStorage.setItem('zv_arrive', JSON.stringify({ n: u.username || '', r: u.role === 'owner' ? 'OWNER' : 'ADMIN' })); } catch (e) {} window.location.replace('/vault?arrive=1'); };
+        const go = () => { if (went) return; went = true; try { sessionStorage.setItem('zv_arrive', JSON.stringify({ n: u.username || '', r: u.role === 'owner' ? 'OWNER' : 'ADMIN' })); } catch (e) {} window.location.replace('/vault'); };
         if (window.VaultCutscene) {
             // let the stars rush outwards and the card fly away for a moment, then dissolve into the film
             setTimeout(() => VaultCutscene.play({ name: u.username, role: u.role === 'owner' ? 'OWNER' : 'ADMIN', hold: true }).then(go, go), 180);
             setTimeout(go, 40000);          // never get stuck if something goes badly wrong
-        } else setTimeout(go, 750);
+        } else setTimeout(go, 350);
     },
 
     _setToken(tok) {

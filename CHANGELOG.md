@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.16 — 2026-11-29
+- One-time clean-up: every saved guest chat is deleted at startup (runs once, flag `guest_chats_wiped_v1`).
+
 ## 26.7.15 — 2026-11-29
 - Guest chats are not kept: reset on each new visit (tab), wiped on logout, idle ones purged after 60 min.
 - Vault film station shot in high quality: photographic star field and planet, 2800px station with slow ring spin, sharper texture filtering.

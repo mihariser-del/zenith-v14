@@ -165,8 +165,29 @@ async def purge_idle_guest_chats() -> int:
         return len(rows)
 
 
+async def wipe_all_guest_chats_once():
+    """26.7.16: one-time clean-up — every guest chat saved before 26.7.15 is deleted right away."""
+    from database import async_session, User
+    from global_controls import _get_setting, _set_setting
+    async with async_session() as db:
+        if (await _get_setting(db, "guest_chats_wiped_v1", "off")) == "on":
+            return 0
+        rows = (await db.execute(select(Chat).join(User, User.id == Chat.user_id).where(
+            User.username.like("guest\\_%", escape="\\")))).scalars().all()
+        for c in rows:
+            await db.delete(c)
+        await db.commit()
+        await _set_setting(db, "guest_chats_wiped_v1", "on")
+        print(f"[guest] one-time clean-up removed {len(rows)} saved guest chat(s)")
+        return len(rows)
+
+
 async def guest_purge_loop():
     import asyncio
+    try:
+        await wipe_all_guest_chats_once()
+    except Exception as e:
+        print(f"[guest] one-time clean-up skipped: {e}")
     await asyncio.sleep(60)
     while True:
         try:

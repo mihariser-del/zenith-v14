@@ -124,6 +124,7 @@ export function makeDeck(el, T) {
             blips.forEach(({ b, a: ba }) => { const dd = (swa - ba + 360) % 360; b.style.opacity = Math.max(0.15, 1 - dd / 220); });
             const typed = Math.max(0, (t - a - 2.4) * 46);    // characters typed so far
             let left = typed;
+            const nTyped = Math.floor(typed); if (nTyped === feedEl._n) return; feedEl._n = nTyped;   // only touch the page when a new letter appears
             feedEl.innerHTML = feedLines.map((line) => { const show = line.slice(0, Math.max(0, Math.floor(left))); left -= line.length; if (!show) return ''; const tm = /^\d\d:\d\d /.test(line); return `<div>${tm ? `<span>${esc(show.slice(0, 6))}</span>${esc(show.slice(6))}` : esc(show)}</div>`; }).join('');
         },
     };

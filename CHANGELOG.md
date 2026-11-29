@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.13 — One station, wormhole, longer glitch cut, lag fix
+
+- Pixel budget + working adaptive resolution; single real station with hub dive; shader wormhole; 2.6 s glitch cut.
+
 ## 26.7.12 — Glitch-cut entry, real station shot, clearer ascension
 
 - PIN→film glitch transition with real images; orbit establishing shot; Zelpophai captions; clearer ascension.

@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.26 — 2026-12-01
+- Mini error handling: corrective retries, backup model, tolerant JSON parsing, self-recovery playbook, client retries with backoff; asks the user only as a last resort.
+
 ## 26.7.25 — 2026-11-30
 - Coding AGT. model menu: Claude Fable 5.2, Opus 5.5, Sonnet 5.5, GPT-6 Sol, Fast (by plan); prompt caching and real cost tracking for Claude.
 

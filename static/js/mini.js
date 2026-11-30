@@ -320,7 +320,7 @@
         let ok = false;
         try { ok = await M.controlStart(task); } catch (e) { logEl('<div class="say">' + esc(e.message || 'Mini can\'t control this device.') + '</div>', 'step bad'); return; }
         if (!ok) { logEl('<div class="say">' + (ANDROID ? 'Mini needs its Accessibility setting switched on to tap and type for you. Turn on <b>Zelpophai</b> there, then try again.' : 'Okay — Mini won\'t touch your PC.') + '</div>', 'step stopped'); return; }
-        run = { stopped: null, notes: [], allowAll: !$('askEach').checked, answer: '', plan: [], planDone: 0, taskId: '', taskEl, mark: null };
+        run = { stopped: null, notes: [], allowAll: !$('askEach').checked, answer: '', plan: [], planDone: 0, taskId: '', taskEl, mark: null, retries: 0 };
         busy = true; setSending(true);
         const clip = useClip ? clipText : '';
         let apps = [];
@@ -340,11 +340,23 @@
                 abortCtl = new AbortController();
                 let res;
                 try {
-                    const r = await fetch('/api/mini/step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', signal: abortCtl.signal,
-                        body: JSON.stringify({ task, screenshot: s.image, width: s.width, height: s.height, notes: run.notes.slice(-12), answer: run.answer, clipboard: clip,
-                                               step: stepNo, apps, platform: ANDROID ? 'android' : 'windows', elements: s.elements || [], plan: run.plan, task_id: run.taskId }) });
-                    res = await r.json().catch(() => ({}));
-                    if (!r.ok) throw new Error(res.detail || 'Something went wrong (' + r.status + ')');
+                    // 26.7.26: a busy AI, a slow answer or a dropped connection gets retried (3 tries, waiting longer each
+                    // time) instead of ending the whole task
+                    const body = JSON.stringify({ task, screenshot: s.image, width: s.width, height: s.height, notes: run.notes.slice(-12), answer: run.answer, clipboard: clip,
+                                               step: stepNo, apps, platform: ANDROID ? 'android' : 'windows', elements: s.elements || [], plan: run.plan, task_id: run.taskId });
+                    for (let tryNo = 1; ; tryNo++) {
+                        let r = null, err = null;
+                        try {
+                            r = await fetch('/api/mini/step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', signal: abortCtl.signal, body });
+                            res = await r.json().catch(() => ({}));
+                        } catch (e) { if (e.name === 'AbortError') throw e; err = e; }
+                        if (r && r.ok) break;
+                        const temporary = err || (r && (r.status >= 500 || r.status === 429 || r.status === 408));
+                        if (!temporary || tryNo >= 3 || run.stopped) throw new Error((res && res.detail) || (err ? 'Couldn\'t reach Zelpophai — check your internet.' : 'Something went wrong (' + r.status + ')'));
+                        w.set((r && (r.status === 429 || r.status === 502) ? 'The AI is busy' : 'Connection hiccup') + ' — trying again (' + (tryNo + 1) + '/3)…');
+                        await new Promise((ok) => setTimeout(ok, 1500 * tryNo));
+                        res = null;
+                    }
                 } finally { w.done(); abortCtl = null; }
                 run.answer = '';
                 if (res.task_id) run.taskId = res.task_id;
@@ -352,6 +364,12 @@
                 if (res.plan && res.plan.length) run.plan = res.plan;
                 if (typeof res.plan_done === 'number') run.planDone = Math.max(run.planDone, res.plan_done);
                 showPlan();
+                if (res.retry && run.retries < 3) {   // the server couldn't read this screen: look again
+                    run.retries++; logEl(`<div class="say" style="opacity:.75">${esc(res.say || 'Looking again…')}</div>`, 'step');
+                    for (const a of res.actions || []) { try { await M.act(a); } catch (e) {} }
+                    continue;
+                }
+                run.retries = 0;
                 const card = logEl(`<div class="n">Step ${stepNo}</div>` + (res.check && stepNo > 1 ? `<div class="chk">${esc(res.check)}</div>` : '') + `<div class="say">${esc(res.say || '')}</div>`, 'step');
                 if (res.question) {
                     const q = document.createElement('div'); q.className = 'say'; q.style.marginTop = '6px'; q.innerHTML = '❓ ' + esc(res.question); card.appendChild(q);

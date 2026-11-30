@@ -60,6 +60,7 @@
         items: [],            // what's shown (and saved with the project)
         llm: [],              // the conversation in the model's format
         task: '', busy: false, stop: false, ctrl: null, allowAll: false,
+        base: {}, seq: 0, changedAt: 0, ranAt: -1, reviewed: -1, nudged: 0, conts: 0,   // 26.7.24: what changed in this task, and was it checked
         projects: [], planEl: null, saveT: null,
     };
 
@@ -469,6 +470,71 @@
         async write(p, text) { if (isLocal()) { await LFS().write(X.local.id, p, text); return; } CA.writeFile(p, text); },
         async remove(p) { if (isLocal()) { await LFS().remove(X.local.id, p); return; } CA.removeFile(p); },
     };
+    // 26.7.24: when an edit doesn't match, show the agent the part of the file it most likely meant
+    function closest(text, want) {
+        const lines = text.split(/\r?\n/), w = want.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (!w.length) return '';
+        let best = -1, score = 0;
+        for (let i = 0; i < lines.length; i++) {
+            let sc = 0;
+            for (let k = 0; k < Math.min(w.length, 12) && i + k < lines.length; k++) { const a = lines[i + k].trim(), b = w[k]; if (a === b) sc += 2; else if (a && b && (a.includes(b) || b.includes(a))) sc += 1; }
+            if (sc > score) { score = sc; best = i; }
+        }
+        if (best < 0 || score < 2) return ' Nothing similar is in the file — it may have changed.';
+        const from = Math.max(0, best - 2), to = Math.min(lines.length, best + w.length + 2);
+        return `\nThe closest part of the file is lines ${from + 1}–${to} (check spaces and indentation):\n` + lines.slice(from, to).map((l, i) => `${String(from + i + 1).padStart(4)}  ${l}`).join('\n') + '\n';
+    }
+    // 26.7.24: every file the agent writes is checked straight away, like an editor's red squiggles
+    function lint(p, text) {
+        const probs = [], ext = (p.split('.').pop() || '').toLowerCase();
+        const jsCheck = (code) => { try { new Function(code.replace(/\bawait\b/g, 'void ')); } catch (e) { if (e instanceof SyntaxError) return e.message; } return ''; };
+        try {
+            if (ext === 'json') { try { JSON.parse(text); } catch (e) { probs.push('JSON is not valid: ' + e.message); } }
+            if ((ext === 'js' || ext === 'cjs') && text.length < 400000 && !/^\s*(import\s[^(]|export\s)/m.test(text) && !/^\s*#!/.test(text)) {
+                const m = jsCheck(text); if (m) probs.push('JavaScript syntax error: ' + m);
+            }
+            if (ext === 'css') {
+                const t = text.replace(/\/\*[\s\S]*?\*\//g, ''), o = (t.match(/{/g) || []).length, c = (t.match(/}/g) || []).length;
+                if (o !== c) probs.push(`CSS braces don't balance: ${o} "{" and ${c} "}"`);
+            }
+            if (/^html?$/.test(ext) && !isLocal()) {
+                const F = files(), base = p.includes('/') ? p.replace(/[^/]+$/, '') : '';
+                const refs = [...text.matchAll(/<(?:script|link|img|source|audio|video)\b[^>]*?\s(?:src|href)=["']([^"'#?]+)/gi)].map(m => m[1]).filter(u => !/^(https?:|data:|blob:|\/\/|mailto:|tel:|javascript:)/i.test(u));
+                const norm = (u) => { const out = []; (base + u.replace(/^\.\//, '')).split('/').forEach(x => { if (x === '..') out.pop(); else if (x && x !== '.') out.push(x); }); return out.join('/'); };
+                const missing = [...new Set(refs.filter(u => !(norm(u) in F) && !(u.replace(/^\.?\//, '') in F)))];
+                if (missing.length) probs.push("This page links to files that don't exist (yet): " + missing.slice(0, 8).join(', '));
+                [...text.matchAll(/<script\b(?![^>]*\bsrc=)(?![^>]*type=["']module)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(x => x.trim() && !/^\s*(import|export)\s/m.test(x))
+                    .forEach((js) => { const m = jsCheck(js); if (m) probs.push('JavaScript syntax error inside a <script> tag: ' + m); });
+            }
+            if (ext === 'py') {
+                const t = text.replace(/("{3}|'{3})[\s\S]*?\1/g, '').replace(/#.*$/gm, '').replace(/(["'])(?:\\.|(?!\1).)*\1/g, '');
+                let depth = 0; for (const ch of t) { if ('([{'.includes(ch)) depth++; else if (')]}'.includes(ch)) depth--; }
+                if (depth !== 0) probs.push(`Brackets don't balance in this Python file (${depth > 0 ? depth + ' not closed' : -depth + ' extra closing'})`);
+                if (/^(\t+ +|  +\t+)\S/m.test(text)) probs.push('Tabs and spaces are mixed in the indentation');
+            }
+        } catch (e) {}
+        return probs.length ? '\n⚠ Problems found in ' + p + ':\n- ' + probs.join('\n- ') + '\nFix these now.' : '';
+    }
+    // a plain-text diff for review_changes
+    function textDiff(a, b, p) {
+        const A = a == null ? [] : a.replace(/\r\n/g, '\n').split('\n'), Bl = b == null ? [] : b.replace(/\r\n/g, '\n').split('\n');
+        if (a == null) return `+++ ${p} (new file, ${Bl.length} lines)\n` + Bl.slice(0, 400).map(l => '+ ' + l).join('\n') + (Bl.length > 400 ? `\n… ${Bl.length - 400} more lines` : '');
+        if (b == null) return `--- ${p} (deleted)`;
+        let s0 = 0; while (s0 < A.length && s0 < Bl.length && A[s0] === Bl[s0]) s0++;
+        let e0 = 0; while (e0 < A.length - s0 && e0 < Bl.length - s0 && A[A.length - 1 - e0] === Bl[Bl.length - 1 - e0]) e0++;
+        const a1 = A.slice(s0, A.length - e0), b1 = Bl.slice(s0, Bl.length - e0), out = [`@@ ${p} — from line ${s0 + 1}`];
+        if (a1.length * b1.length <= 1500000) {
+            const n = a1.length, m = b1.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+            for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a1[i] === b1[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+            let i = 0, j = 0, ctx = 0;
+            while (i < n || j < m) {
+                if (i < n && j < m && a1[i] === b1[j]) { if (ctx++ < 2) out.push('  ' + a1[i]); i++; j++; continue; }
+                ctx = 0;
+                if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) out.push('+ ' + b1[j++]); else out.push('- ' + a1[i++]);
+            }
+        } else { a1.forEach(l => out.push('- ' + l)); b1.forEach(l => out.push('+ ' + l)); }
+        return out.slice(0, 600).join('\n') + (out.length > 600 ? '\n… (diff cut)' : '');
+    }
     function applyEdits(old, edits, p) {
         let cur = old;
         for (const [i, ed] of edits.entries()) {
@@ -479,7 +545,7 @@
             if (!count) {
                 // forgive line-ending differences (Windows files use \r\n)
                 if (cur.includes('\r\n') && cur.split(o.replace(/\r?\n/g, '\r\n')).length > 1) { cur = cur.split(o.replace(/\r?\n/g, '\r\n')).join(n.replace(/\r?\n/g, '\r\n')); continue; }
-                throw new Error(`old_text wasn't found in ${p}${tag}. Read the file again and copy the text exactly.`);
+                throw new Error(`old_text wasn't found in ${p}${tag}.` + closest(cur, o) + ' Copy the text exactly from the file (read_file shows the current version).');
             }
             if (count > 1 && !ed.replace_all) throw new Error(`old_text appears ${count} times in ${p}${tag}. Include more surrounding lines so it's unique, or set replace_all.`);
             cur = ed.replace_all ? cur.split(o).join(n) : cur.replace(o, () => n);
@@ -543,6 +609,17 @@
             push({ t: 'tool', name, label: `"${raw}" · ${hits.length} found`, local });
             return hits.join('\n') || 'No matches.';
         }
+        if (name === 'review_changes') {
+            const paths = Object.keys(X.base);
+            push({ t: 'tool', name, label: paths.length + ' file' + (paths.length === 1 ? '' : 's') + ' changed', local });
+            X.reviewed = X.seq;
+            if (!paths.length) return 'You have not changed any files in this task.';
+            const parts = [];
+            for (const p of paths) { let now = null; try { now = await B.read(p); } catch (e) {} if (now === X.base[p]) continue; parts.push(textDiff(X.base[p], now, p)); }
+            let txt = parts.join('\n\n') || 'Every file is back to how it was.';
+            if (txt.length > 22000) txt = txt.slice(0, 22000) + '\n… (cut — read the files for the rest)';
+            return txt + '\n\nReview this like a strict senior engineer: bugs, unfinished parts, broken links between files, leftover debug code, anything the user asked for that is missing. Fix what you find (then run again), or give your final summary if it is all good.';
+        }
         if (name === 'update_plan') {
             const steps = (Array.isArray(a.steps) ? a.steps : []).slice(0, 12).map(s => ({ text: String(s.text || '').slice(0, 160), status: ['pending', 'doing', 'done'].includes(s.status) ? s.status : 'pending' }));
             if (X.planEl && X.planIt && X.planIt.task === X.task) { X.planIt.steps = steps; paintPlan(X.planEl, steps); saveChatSoon(); }
@@ -578,8 +655,9 @@
             const it = { t: 'tool', name: name === 'multi_edit' ? 'edit_file' : name, label: p, path: p, add: dh.add, del: dh.del, detail: dh.html, diff: true, local, ask: (old == null ? 'Create ' : 'Edit ') + p + (local ? ' on your PC' : '') };
             if (!(await approve(it, dh.html))) { push({ ...it, status: 'denied', detail: '' }); return 'The user did not allow this change. Ask what they would like instead, or try a different approach.'; }
             try { await B.write(p, next); } catch (e) { push({ ...it, status: 'err', detail: '' }); return 'Error: couldn\'t save it — ' + ipcMsg(e); }
+            if (!(p in X.base)) X.base[p] = old; X.changedAt = ++X.seq;
             delete it.ask; push(it); paintFiles(); paintTitle();
-            return `${old == null ? 'Created' : 'Updated'} ${p} (${next.split('\n').length} lines).`;
+            return `${old == null ? 'Created' : 'Updated'} ${p} (${next.split('\n').length} lines).` + lint(p, next);
         }
         if (name === 'delete_file') {
             const p = cleanPath(a.path);
@@ -588,9 +666,11 @@
             const it = { t: 'tool', name, label: p, local, ask: 'Delete ' + p + (local ? ' (it goes to the Recycle Bin)' : '') };
             if (!(await approve(it, ''))) { push({ ...it, status: 'denied' }); return 'The user did not allow deleting this file.'; }
             try { await B.remove(p); } catch (e) { push({ ...it, status: 'err' }); return 'Error: ' + ipcMsg(e); }
+            if (!(p in X.base)) X.base[p] = old; X.changedAt = ++X.seq;
             delete it.ask; push(it); paintFiles();
             return 'Deleted ' + p + (local ? ' (moved to the Recycle Bin).' : '.');
         }
+        if (name === 'run_command' || name === 'run') X.ranAt = X.seq;
         if (name === 'run_command') {
             if (!local) { push({ t: 'tool', name, label: '', status: 'err' }); return 'Error: run_command only works when a folder on the PC is open.'; }
             const cmd = String(a.command || '').trim();
@@ -678,6 +758,7 @@
         push({ t: 'user', text });
         X.llm.push({ role: 'user', content: text });
         X.task = ''; X.allowAll = false; X.stop = false;
+        X.base = {}; X.seq = 0; X.changedAt = 0; X.ranAt = -1; X.reviewed = -1; X.nudged = 0; X.conts = 0;
         await loop();
     }
     async function loop() {
@@ -686,7 +767,7 @@
         try {
             for (;;) {
                 if (X.stop) { push({ t: 'note', text: 'Stopped.' }); break; }
-                if (++guard > 60) break;
+                if (++guard > 110) break;
                 working(true, guard === 1 ? 'Thinking' : 'Working');
                 X.ctrl = new AbortController();
                 let d;
@@ -723,9 +804,23 @@
                 X.llm.push({ role: 'assistant', content: String(m.content || ''), tool_calls: calls.length ? calls : undefined });
                 if (!calls.length) {
                     if (content) push({ t: 'ai', text: content });
-                    if (d.finish === 'length') push({ t: 'note', text: 'The answer was cut short — say "continue" to keep going.' });
+                    // 26.7.24: carry on by itself when the answer was cut off mid-way
+                    if (d.finish === 'length' && X.conts < 3) { X.conts++; X.llm.push({ role: 'user', content: 'You were cut off. Continue exactly where you stopped (use tools for file changes).' }); continue; }
+                    if (d.finish === 'length') { push({ t: 'note', text: 'The answer was cut short — say "continue" to keep going.' }); break; }
+                    // 26.7.24: it doesn't get to finish without checking its own work
+                    if (X.changedAt > 0 && X.nudged < 2 && !X.stop && (d.steps_left == null || d.steps_left > 3)) {
+                        const runnable = isLocal() || Object.keys(X.base).concat(Object.keys(files())).some(f => /\.(html?|py|sql)$/i.test(f));
+                        const notRun = runnable && X.ranAt < X.changedAt, notReviewed = X.reviewed < X.changedAt;
+                        if (notRun || notReviewed) {
+                            X.nudged++;
+                            push({ t: 'note', text: 'Double-checking its work…' });
+                            X.llm.push({ role: 'user', content: 'Before you finish: ' + (notRun ? 'you changed files since you last ran the project — run it now, read the output' + (isLocal() ? '' : ' and the PAGE CHECK') + ', and fix any problems. ' : '') + (notReviewed ? 'Call review_changes and review your own diff carefully; fix anything wrong or missing. ' : '') + 'Then give your final short summary. (If it truly cannot be run here, say so in one line and just review.)' });
+                            continue;
+                        }
+                    }
                     break;
                 }
+
                 if (content) push({ t: 'ai', text: content });
                 for (const c of calls) {
                     let args = {};

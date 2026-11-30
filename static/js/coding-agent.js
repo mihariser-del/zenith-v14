@@ -449,7 +449,7 @@
         if (htmlPath && window.ZRender && ZRender.bundleHtml) {
             html = ZRender.bundleHtml(htmlPath, files).html;
             const hook0 = `<script>(function(){var t='${RUN_TOKEN}';function s(k,a){try{parent.postMessage({__ca:t,k:k,a:[].slice.call(a).map(function(x){try{return typeof x==='string'?x:(x instanceof Error?x.stack||x.message:JSON.stringify(x,null,1))}catch(e){return String(x)}})},'*')}catch(e){}}['log','info','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){s(k,arguments);o.apply(console,arguments)}});addEventListener('error',function(e){s('error',[e.message+(e.lineno?' (line '+e.lineno+')':'')])});addEventListener('unhandledrejection',function(e){s('error',['Unhandled promise: '+(e.reason&&e.reason.message||e.reason)])});})();<\/script>`;
-            return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + hook0) : hook0 + html;
+            return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + hook0 + pageCheck()) : hook0 + pageCheck() + html;
         }
         const base = htmlPath && htmlPath.includes('/') ? htmlPath.replace(/[^/]+$/, '') : '';
         const resolve = href => {
@@ -469,13 +469,42 @@
         });
         if (!htmlPath && files['script.js'] != null) html = html.replace('</body>', `<script>${files['script.js']}<\/script></body>`);
         const hook = `<script>(function(){var t='${RUN_TOKEN}';function s(k,a){try{parent.postMessage({__ca:t,k:k,a:[].slice.call(a).map(function(x){try{return typeof x==='string'?x:(x instanceof Error?x.stack||x.message:JSON.stringify(x,null,1))}catch(e){return String(x)}})},'*')}catch(e){}}['log','info','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){s(k,arguments);o.apply(console,arguments)}});addEventListener('error',function(e){s('error',[e.message+(e.lineno?' (line '+e.lineno+')':'')])});addEventListener('unhandledrejection',function(e){s('error',['Unhandled promise: '+(e.reason&&e.reason.message||e.reason)])});})();<\/script>`;
-        html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + hook) : hook + html;
+        html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + hook + pageCheck()) : hook + pageCheck() + html;
         return html;
+    }
+    // 26.7.24: a "page check" that runs inside the preview (it can't be looked into from outside — the frame is
+    // sandboxed) and reports what a person would notice: files that didn't load, broken images, things wider
+    // than the screen, an empty page, and what's on it. The coding agent gets this back after every run.
+    function pageCheck() {
+        return `<script>(function(){var t='${RUN_TOKEN}',miss=[];
+addEventListener('error',function(e){var x=e.target;if(x&&x!==window&&(x.src||x.href)){miss.push((x.tagName||'').toLowerCase()+' '+(x.getAttribute('src')||x.getAttribute('href')))}},true);
+function vis(el){var r=el.getBoundingClientRect(),c=getComputedStyle(el);return r.width>0&&r.height>0&&c.visibility!=='hidden'&&c.display!=='none'&&+c.opacity>0}
+function txt(el){return (el.innerText||el.value||el.getAttribute('aria-label')||el.getAttribute('alt')||'').replace(/\\s+/g,' ').trim().slice(0,60)}
+function run(){try{var d=document,b=d.body,W=innerWidth,out=[],p=[];
+if(!b){post('No <body>.');return}
+var all=b.querySelectorAll('*'),wide=[];
+for(var i=0;i<all.length&&wide.length<5;i++){var el=all[i];if(!vis(el))continue;var r=el.getBoundingClientRect();if(r.right>W+2&&getComputedStyle(el).position!=='fixed'){var id=el.tagName.toLowerCase()+(el.id?'#'+el.id:'')+(el.className&&typeof el.className==='string'?'.'+el.className.trim().split(/\\s+/).slice(0,2).join('.'):'');if(wide.indexOf(id)<0)wide.push(id+' ('+Math.round(r.right)+'px)')}}
+var sw=d.documentElement.scrollWidth;if(sw>W+2)p.push('The page scrolls sideways: it is '+sw+'px wide in a '+W+'px window. Too wide: '+(wide.join(', ')||'?'));
+var bad=[].filter.call(d.images,function(im){return im.complete&&im.naturalWidth===0&&(im.getAttribute('src')||'')});if(bad.length)p.push('Images that did not load: '+bad.slice(0,6).map(function(im){return im.getAttribute('src').slice(0,80)}).join(', '));
+if(miss.length)p.push('Files that did not load: '+miss.slice(0,8).join(', '));
+var vt=(b.innerText||'').replace(/\\s+/g,' ').trim();var media=b.querySelectorAll('canvas,svg,img,video').length;if(!vt&&!media)p.push('The page looks EMPTY: no visible text, images or canvas.');
+var heads=[].slice.call(b.querySelectorAll('h1,h2,h3')).filter(vis).slice(0,8).map(function(h){return h.tagName+': '+txt(h)});
+var ctrls=[].slice.call(b.querySelectorAll('button,a[href],input,select,textarea,[role=button]')).filter(vis);
+var small=ctrls.filter(function(c){var r=c.getBoundingClientRect();return r.height<24||r.width<24}).length;
+out.push('Window '+W+'×'+innerHeight+', page height '+d.documentElement.scrollHeight+'px, title "'+(d.title||'')+'".');
+if(heads.length)out.push('Headings: '+heads.join(' | '));
+if(ctrls.length)out.push(ctrls.length+' controls: '+ctrls.slice(0,12).map(function(c){return c.tagName.toLowerCase()+(c.type&&c.tagName==='INPUT'?'['+c.type+']':'')+' "'+txt(c)+'"'}).join(', ')+(small?' — '+small+' are smaller than 24px (hard to tap)':''));
+var cv=b.querySelectorAll('canvas');if(cv.length)out.push(cv.length+' canvas ('+[].slice.call(cv,0,3).map(function(c){return c.width+'×'+c.height}).join(', ')+')');
+if(vt)out.push('Visible text starts: "'+vt.slice(0,240)+'"');
+post((p.length?'PROBLEMS:\\n- '+p.join('\\n- ')+'\\n':'No layout problems found.\\n')+out.join('\\n'))}catch(e){post('Page check failed: '+e.message)}}
+function post(x){try{parent.postMessage({__ca:t,k:'report',a:[x]},'*')}catch(e){}}
+addEventListener('load',function(){setTimeout(run,1200)});})();<\/script>`;
     }
     const RUN_TOKEN = Math.random().toString(36).slice(2);
     addEventListener('message', e => {
         const d = e.data;
         if (!d || d.__ca !== RUN_TOKEN) return;
+        if (d.k === 'report') { S.pageReport = String((d.a || [])[0] || ''); return; }
         const type = d.k === 'error' ? 'err' : d.k === 'warn' ? 'warn' : d.k === 'info' ? 'info' : '';
         log(type, (d.a || []).join(' '));
     });
@@ -913,7 +942,8 @@ function sendMade(files) {
                 if (opts.frame) { opts.frame.srcdoc = html; $('ca-preview').srcdoc = ''; $('ca-preview-empty').hidden = false; }
                 else { $('ca-preview-empty').hidden = true; $('ca-preview').srcdoc = html; }
                 log('ok', '▶ Page loaded');
-                S.runTimer = setTimeout(() => finish('(page loaded; this is what its console showed in the first 3 seconds)'), 3000);
+                S.pageReport = '';
+                S.runTimer = setTimeout(() => finish('(page loaded; this is what its console showed in the first 3 seconds)' + (S.pageReport ? '\n\nPAGE CHECK:\n' + S.pageReport : '')), 3000);
                 return;
             }
             if (k === 'python') {

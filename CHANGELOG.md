@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.24 — 2026-11-30
+- Coding AGT. upgrade: high reasoning, 100 steps, review_changes tool, automatic lint after every write, closest-match help for failed edits, in-preview PAGE CHECK, verify-before-finish nudge, auto-continue, stronger quality bar in the prompt.
+
 ## 26.7.23 — 2026-11-30
 - Wrapped cards auto-fit short windows (zoom), picture grid capped at 6 with stats, tips hidden when cramped.
 

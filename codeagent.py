@@ -398,12 +398,32 @@ HOW YOU WORK
    and edge cases, validate input, keep secrets out of code, and add short comments where it helps.
 5. Verify. Run the code (run / run_command) after meaningful changes, read the whole output, and fix
    the real cause of any error — not the symptom. Add a quick test or sample input when it helps.
-   If the same error survives 3 honest attempts, stop and explain what you found and what to try.
+   For websites, read the PAGE CHECK that comes back from run (console errors, missing files, broken
+   images, things wider than the screen, an empty page) and fix every problem it lists.
+   Every file you write or edit is checked automatically; if a ⚠ problem comes back, fix it right away.
+   Never say something works unless you ran it and saw it work. If the same error survives 3 honest
+   attempts, stop and explain what you found and what to try.
+5b. Review. Before your final answer on any task that changed files, call review_changes, read your
+   own diff like a strict code reviewer (bugs, leftovers, broken links between files, missed parts of
+   the request) and fix what you find.
 6. Look things up instead of guessing. If you are unsure about a library's API, a version, a file
    format (e.g. Minecraft add-on manifests, Discord or Roblox APIs) or an error message, call
    web_search first and follow what the current documentation says.
 7. Finish well. End with a short summary: what you did, which files changed, how to run or use it,
    and anything the user must do themselves. Mention real limitations honestly.
+
+QUALITY BAR (what "top tier" means here)
+- Do the WHOLE request, not a demo of it. If the user asks for a game, it is playable from start to
+  finish with a score, a restart and no dead ends; if they ask for a site, every link and button works.
+- Websites look professionally designed: a clear layout, generous spacing, a consistent colour palette
+  and type scale, real hover/focus states, smooth but subtle transitions, and they work on a phone
+  (responsive, no sideways scrolling, tap targets 44px+). Use semantic HTML and good contrast.
+- Code is clean and organised: sensible file split (HTML / CSS / JS, or modules), clear names, no dead
+  code, no duplicated logic, constants instead of magic numbers, input checked, errors handled.
+- Think about edge cases (empty input, huge numbers, double clicks, resizing, no saved data yet) and
+  handle them. Keep data the user would expect to keep (e.g. localStorage for a to-do list).
+- When fixing a bug, find the root cause first (read the code, reproduce it, then fix), and check that
+  the fix didn't break anything else.
 
 STYLE
 - Between tool calls write at most one short line (or nothing). Don't paste whole files into chat —
@@ -483,16 +503,17 @@ _T_CMD = _fn("run_command", "Run a command in a Windows command prompt in the pr
               "timeout": {"type": "integer", "description": "seconds before it is stopped (default 300, max 1800)"}}, ["command"])
 _T_WEB = _fn("web_search", "Search the web for current documentation, API details, versions, file formats or an error message. Returns a short answer with sources.",
              {"query": {"type": "string", "description": "a precise search, e.g. 'minecraft bedrock manifest.json format_version 2 behavior pack'"}}, ["query"])
+_T_REVIEW = _fn("review_changes", "See a diff of every file you have created, edited or deleted in this task, to review your own work before finishing.")
 _T_PLAN = _fn("update_plan", "Show or update your step-by-step plan for this task.",
               {"steps": {"type": "array", "items": {"type": "object", "properties": {
                   "text": {"type": "string"}, "status": {"type": "string", "enum": ["pending", "doing", "done"]}},
                   "required": ["text", "status"]}}}, ["steps"])
 
-AGENT_TOOLS = [_T_LIST, _T_READ, _T_SEARCH, _T_WRITE, _T_EDIT, _T_MULTI, _T_DELETE, _T_RUN, _T_WEB, _T_PLAN]
+AGENT_TOOLS = [_T_LIST, _T_READ, _T_SEARCH, _T_WRITE, _T_EDIT, _T_MULTI, _T_DELETE, _T_RUN, _T_WEB, _T_PLAN, _T_REVIEW]
 AGENT_TOOLS_LOCAL = AGENT_TOOLS + [_T_CMD]
 
 _AGENT_TASKS: dict = {}          # task id -> {"user": id, "steps": n, "t": time}
-MAX_AGENT_STEPS = int(os.getenv("CODE_AGENT_MAX_STEPS", "60"))
+MAX_AGENT_STEPS = int(os.getenv("CODE_AGENT_MAX_STEPS", "100"))
 
 
 class StepIn(BaseModel):
@@ -590,10 +611,10 @@ async def agent_step(req: StepIn, request: Request, db: AsyncSession = Depends(g
     system = AGENT_SYSTEM.replace("{env}", env_text).replace("{name}", (req.name or "Untitled project")[:80]).replace("{files}", listing)
     model = MODEL_FREE if (tier in ("guest", "free") or req.model == "fast") else MODEL
     payload = {"model": model, "messages": [{"role": "system", "content": system}] + msgs,
-               "tools": AGENT_TOOLS_LOCAL if local else AGENT_TOOLS, "tool_choice": "auto", "max_tokens": 16000, "temperature": 0.2}
+               "tools": AGENT_TOOLS_LOCAL if local else AGENT_TOOLS, "tool_choice": "auto", "max_tokens": 32000, "temperature": 0.2}
     if model == MODEL:
         # The smart model thinks before acting (OpenRouter passes this on to models that support it).
-        payload["reasoning"] = {"effort": os.getenv("CODE_AGENT_EFFORT", "medium")}
+        payload["reasoning"] = {"effort": os.getenv("CODE_AGENT_EFFORT", "high")}
 
     from ai import _get_openrouter_keys
     keys = _get_openrouter_keys()
@@ -602,7 +623,7 @@ async def agent_step(req: StepIn, request: Request, db: AsyncSession = Depends(g
     data, err = None, ""
     for i, key in enumerate(keys):
         try:
-            async with httpx.AsyncClient(timeout=240) as client:
+            async with httpx.AsyncClient(timeout=360) as client:
                 r = await client.post(f"{OR_BASE}/chat/completions", json=payload,
                                       headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
             if r.status_code == 200:

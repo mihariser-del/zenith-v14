@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.25 — 2026-11-30
+- Coding AGT. model menu: Claude Fable 5.2, Opus 5.5, Sonnet 5.5, GPT-6 Sol, Fast (by plan); prompt caching and real cost tracking for Claude.
+
 ## 26.7.24 — 2026-11-30
 - Coding AGT. upgrade: high reasoning, 100 steps, review_changes tool, automatic lint after every write, closest-match help for failed edits, in-preview PAGE CHECK, verify-before-finish nudge, auto-continue, stronger quality bar in the prompt.
 

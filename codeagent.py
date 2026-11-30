@@ -32,6 +32,45 @@ router = APIRouter(prefix="/api/code", tags=["code-agent"])
 OR_BASE = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
 MODEL = os.getenv("CODE_AGENT_MODEL", "openai/gpt-6-sol")
 MODEL_FREE = os.getenv("CODE_AGENT_MODEL_FREE", "openai/gpt-6-luna")
+# 26.7.25: models you can pick in Coding AGT. (OpenRouter IDs; each can be changed with an env setting).
+# "plans" = who may use it. The strongest models cost the most, so they're kept for the top plans.
+_TOP = ("owner", "trusted", "admin", "ultimate")
+_PAID = _TOP + ("pro", "friend")
+CODE_MODELS = [
+    {"key": "fable", "model": os.getenv("CODE_AGENT_MODEL_FABLE", "anthropic/claude-fable-5.2"), "name": "Claude Fable 5.2",
+     "desc": "Anthropic's most capable model — the best for big builds and hard bugs.", "plans": _TOP},
+    {"key": "opus", "model": os.getenv("CODE_AGENT_MODEL_OPUS", "anthropic/claude-opus-5.5"), "name": "Claude Opus 5.5",
+     "desc": "Excellent all-round coder, faster and cheaper than Fable.", "plans": _PAID},
+    {"key": "sonnet", "model": os.getenv("CODE_AGENT_MODEL_SONNET", "anthropic/claude-sonnet-5.5"), "name": "Claude Sonnet 5.5",
+     "desc": "Quick and strong for everyday coding.", "plans": _PAID},
+    {"key": "smart", "model": MODEL, "name": "GPT-6 Sol", "desc": "OpenAI's smart model.", "plans": _PAID},
+    {"key": "fast", "model": MODEL_FREE, "name": "Fast", "desc": "Quicker answers for small changes.", "plans": None},
+]
+
+
+def _models_for(tier) -> list:
+    return [dict(m, ok=(m["plans"] is None or tier in m["plans"])) for m in CODE_MODELS]
+
+
+def _pick_model(tier, key):
+    """The model this person asked for if their plan includes it, otherwise the best one they have."""
+    allowed = [m for m in _models_for(tier) if m["ok"]]
+    for m in allowed:
+        if m["key"] == key:
+            return m
+    return allowed[0] if allowed else CODE_MODELS[-1]
+
+
+def _cached(messages: list) -> list:
+    """Anthropic models: mark the system prompt and the newest message for prompt caching, so the long
+    project context isn't paid for in full on every step (cached input is ~95% cheaper)."""
+    out = [dict(m) for m in messages]
+    marks = [0] + ([len(out) - 1] if len(out) > 1 else [])
+    for i in marks:
+        c = out[i].get("content")
+        if isinstance(c, str) and c:
+            out[i]["content"] = [{"type": "text", "text": c, "cache_control": {"type": "ephemeral"}}]
+    return out
 # How many coding requests each plan gets a day comes from the Vault (System -> Limits).
 MAX_FILES = 60
 MAX_FILE_CHARS = 200_000
@@ -113,7 +152,9 @@ async def agent_status(request: Request, db: AsyncSession = Depends(get_db)):
     return {"tier": tier, "limit": limit, "used": used, "left": None if limit is None else max(0, limit - used),
             "guest": tier == "guest", "free": tier in ("guest", "free"),
             "model": MODEL_FREE if tier in ("guest", "free") else MODEL,
-            "smart": tier not in ("guest", "free"), "max_steps": MAX_AGENT_STEPS}
+            "smart": tier not in ("guest", "free"), "max_steps": MAX_AGENT_STEPS,
+            "models": [{"key": m["key"], "name": m["name"], "desc": m["desc"], "ok": m["ok"]} for m in _models_for(tier)],
+            "best": _pick_model(tier, "")["key"]}
 
 
 # ─────────────────────────────────────────────────── projects ──
@@ -522,7 +563,7 @@ class StepIn(BaseModel):
     files: dict = {}            # path -> number of lines (contents travel through read_file)
     name: str = ""
     env: str = "browser"        # browser | computer
-    model: str = "smart"        # smart | fast
+    model: str = ""             # fable | opus | sonnet | smart | fast ("" = the best your plan has)
     local: dict = {}            # {"name", "path"} when working in a folder on the PC
 
 
@@ -547,6 +588,9 @@ def _clean_msgs(msgs: list) -> list:
                     continue
             if calls:
                 d["tool_calls"] = calls
+            rd = m.get("reasoning_details")
+            if isinstance(rd, list) and rd and len(json.dumps(rd)) < 120_000:
+                d["reasoning_details"] = rd       # thinking models need their own reasoning back between tool calls
             out.append(d)
         elif role == "tool":
             out.append({"role": "tool", "tool_call_id": str(m.get("tool_call_id"))[:80], "content": str(m.get("content") or "")[:24000]})
@@ -609,11 +653,17 @@ async def agent_step(req: StepIn, request: Request, db: AsyncSession = Depends(g
     else:
         env_text = ENV_COMPUTER if req.env == "computer" else ENV_BROWSER
     system = AGENT_SYSTEM.replace("{env}", env_text).replace("{name}", (req.name or "Untitled project")[:80]).replace("{files}", listing)
-    model = MODEL_FREE if (tier in ("guest", "free") or req.model == "fast") else MODEL
-    payload = {"model": model, "messages": [{"role": "system", "content": system}] + msgs,
-               "tools": AGENT_TOOLS_LOCAL if local else AGENT_TOOLS, "tool_choice": "auto", "max_tokens": 32000, "temperature": 0.2}
-    if model == MODEL:
-        # The smart model thinks before acting (OpenRouter passes this on to models that support it).
+    picked = _pick_model(tier, req.model or "")
+    model = picked["model"]
+    claude = model.startswith(("anthropic/", "~anthropic/"))
+    base_msgs = [{"role": "system", "content": system}] + msgs
+    payload = {"model": model, "messages": _cached(base_msgs) if claude else base_msgs,
+               "tools": AGENT_TOOLS_LOCAL if local else AGENT_TOOLS, "tool_choice": "auto", "max_tokens": 32000,
+               "usage": {"include": True}}
+    if not claude:
+        payload["temperature"] = 0.2          # Claude models with thinking on pick their own
+    if picked["key"] != "fast":
+        # think before acting (OpenRouter passes this on to models that support it)
         payload["reasoning"] = {"effort": os.getenv("CODE_AGENT_EFFORT", "high")}
 
     from ai import _get_openrouter_keys
@@ -628,8 +678,20 @@ async def agent_step(req: StepIn, request: Request, db: AsyncSession = Depends(g
                                       headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
             if r.status_code == 200:
                 data = r.json()
+                if data.get("error") and not data.get("choices"):
+                    err = str(data["error"])[:200]; data = None
+                    continue
                 break
             err = f"{r.status_code}: {r.text[:200]}"
+            if r.status_code == 400 and claude and payload["messages"] is not base_msgs:
+                payload["messages"] = base_msgs          # retry once without the caching marks
+                async with httpx.AsyncClient(timeout=360) as client:
+                    r = await client.post(f"{OR_BASE}/chat/completions", json=payload,
+                                          headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+                if r.status_code == 200:
+                    data = r.json()
+                    break
+                err = f"{r.status_code}: {r.text[:200]}"
             if r.status_code in (401, 402, 429) and i < len(keys) - 1:
                 continue
             break
@@ -653,12 +715,18 @@ async def agent_step(req: StepIn, request: Request, db: AsyncSession = Depends(g
                       "function": {"name": f.get("name") or "", "arguments": f.get("arguments") or "{}"}})
     try:
         import ai_meter
-        ai_meter.record("code", model, user.id, payload["messages"], (m.get("content") or "") + json.dumps(calls)[:4000])
+        u = data.get("usage") or {}
+        if u.get("prompt_tokens") is not None:
+            ai_meter.record("code", model, user.id, in_tokens=int(u.get("prompt_tokens") or 0), out_tokens=int(u.get("completion_tokens") or 0),
+                            cost=(float(u["cost"]) if u.get("cost") is not None else None))
+        else:
+            ai_meter.record("code", model, user.id, payload["messages"], (m.get("content") or "") + json.dumps(calls)[:4000])
     except Exception:
         pass
     return {"task": task["id"], "left": left, "steps_left": MAX_AGENT_STEPS - task["steps"],
-            "finish": choice.get("finish_reason") or "", "model": "fast" if model == MODEL_FREE else "smart",
-            "message": {"role": "assistant", "content": m.get("content") or "", "tool_calls": calls}}
+            "finish": choice.get("finish_reason") or "", "model": picked["key"], "model_name": picked["name"],
+            "message": {"role": "assistant", "content": m.get("content") or "", "tool_calls": calls,
+                        **({"reasoning_details": m["reasoning_details"]} if isinstance(m.get("reasoning_details"), list) else {})}}
 
 
 class SearchIn(BaseModel):

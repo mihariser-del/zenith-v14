@@ -52,8 +52,9 @@
     ];
 
     /* ───────────── state ───────────── */
-    const P = { env: 'browser', mode: 'ask', model: 'smart' };
+    const P = { env: 'browser', mode: 'ask', model: '' };   // model '' = the best one your plan includes
     try { Object.assign(P, JSON.parse(localStorage.getItem('cx_prefs') || '{}')); } catch (e) {}
+    if (P.mv !== 2) { P.model = ''; P.mv = 2; }   // 26.7.25: new models — start everyone on the best one their plan has
     if (!IS_APP) P.env = 'browser';
     const savePrefs = () => { try { localStorage.setItem('cx_prefs', JSON.stringify(P)); } catch (e) {} };
     const X = {
@@ -186,9 +187,10 @@
         $('cx-env').innerHTML = e[1] + `<span>${e[0]}</span>` + I.chev;
         $('cx-mode').innerHTML = m[1] + `<span>${m[0]}</span>` + I.chev;
         $('cx-mode').classList.toggle('warn', P.mode === 'auto');
-        const smartOk = !S.status || S.status.smart !== false;
-        if (!smartOk) P.model = 'fast';
-        $('cx-model').innerHTML = `<b>${P.model === 'fast' ? 'Fast' : 'Smart'}</b>` + I.chev;
+        const ms = (S.status && S.status.models) || [];
+        const cur = ms.find(m => m.key === P.model && m.ok) || ms.find(m => m.key === (S.status && S.status.best)) || null;
+        if (ms.length && (!cur || cur.key !== P.model)) P.model = cur ? cur.key : 'fast';
+        $('cx-model').innerHTML = `<b>${esc(cur ? cur.name.replace(/^Claude /, '') : (P.model === 'fast' ? 'Fast' : 'Smart'))}</b>` + I.chev;
         $('cx-env-card').innerHTML = e[1] + `<span>${e[0]}</span>` + I.chev;
         $('cx-env-sub').textContent = e[2] + (IS_APP || P.env === 'computer' ? '' : ' Get the Windows app to run code on your own PC.');
         // 26.6: a folder on the PC (Windows app 1.6+)
@@ -801,7 +803,7 @@
                         return '';
                     }).trim();
                 }
-                X.llm.push({ role: 'assistant', content: String(m.content || ''), tool_calls: calls.length ? calls : undefined });
+                X.llm.push({ role: 'assistant', content: String(m.content || ''), tool_calls: calls.length ? calls : undefined, reasoning_details: Array.isArray(m.reasoning_details) && calls.length ? m.reasoning_details : undefined });
                 if (!calls.length) {
                     if (content) push({ t: 'ai', text: content });
                     // 26.7.24: carry on by itself when the answer was cut off mid-way
@@ -986,11 +988,10 @@
             { v: 'auto', t: MODE.auto[0], d: MODE.auto[2], icon: I.bolt, on: P.mode === 'auto' },
         ], (v) => { P.mode = v; savePrefs(); paintChips(); });
         $('cx-model').onclick = (e) => {
-            const smartOk = !S.status || S.status.smart !== false;
-            openMenu(e.currentTarget, [
-                { v: 'smart', t: 'Smart', d: smartOk ? 'Best for bigger projects and tricky bugs.' : 'Included with Pro and Ultimate.', on: P.model === 'smart', off: !smartOk },
-                { v: 'fast', t: 'Fast', d: 'Quicker answers for small changes.', on: P.model === 'fast' },
-            ], (v) => { P.model = v; savePrefs(); paintChips(); });
+            const ms = (S.status && S.status.models) || [{ key: 'smart', name: 'Smart', desc: 'Best for bigger projects and tricky bugs.', ok: S.status ? S.status.smart !== false : true }, { key: 'fast', name: 'Fast', desc: 'Quicker answers for small changes.', ok: true }];
+            const need = (k) => (k === 'fable' ? 'Included with Ultimate.' : 'Included with Pro and Ultimate.');
+            openMenu(e.currentTarget, ms.map(m => ({ v: m.key, t: m.name, d: m.ok ? m.desc : need(m.key), on: P.model === m.key, off: !m.ok })),
+                (v) => { P.model = v; savePrefs(); paintChips(); });
         };
         $('cx-mic').onclick = mic;
         $('cx-attach').onclick = () => $('cx-file').click();
@@ -1032,7 +1033,7 @@
             b.innerHTML = I.chat + '<span>Agent</span>'; b.onclick = () => showChat(true);
             top.insertBefore(b, top.firstChild);
         }
-        document.addEventListener('ca:status', paintLeft);
+        document.addEventListener('ca:status', () => { paintLeft(); paintChips(); });
         document.addEventListener('ca:save', (e) => { $('cx-saved').textContent = /saving|unsaved/i.test(e.detail) ? e.detail : ''; });
         document.addEventListener('ca:project', () => { paintTitle(); paintFiles(); });
         addEventListener('keydown', (e) => {

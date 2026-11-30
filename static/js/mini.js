@@ -410,7 +410,10 @@
                         if (!ANDROID && a.type === 'click') { li.querySelector('.st').textContent = 'aiming…'; a = await refineClick(a, s); }
                         // 26.7.29: long or multi-line text is pasted in one go (exact and instant) instead of typed key by key —
                         // typing a list line by line took many slow steps and could drop letters
-                        let ar;
+                        let ar, enterAfter = false;
+                        // one line ending in a newline (e.g. "notepad\n" in the Run box): write the line, then press Enter —
+                        // pasting the newline into a one-line box broke it
+                        if (!ANDROID && a.type === 'type' && /\n$/.test(a.text) && !/\n/.test(a.text.replace(/\r?\n$/, ''))) { a = Object.assign({}, a, { text: a.text.replace(/\r?\n$/, '') }); enterAfter = true; }
                         if (!ANDROID && a.type === 'type' && M.copy && (a.text.includes('\n') || a.text.length > 24)) {
                             let old = ''; try { old = (await M.clipboard()) || ''; } catch (e) {}
                             await M.copy(a.text);
@@ -418,6 +421,7 @@
                             await new Promise((ok) => setTimeout(ok, 300));
                             if (old) { try { await M.copy(old); } catch (e) {} }   // put back what you had copied
                         } else ar = await M.act(a);
+                        if (enterAfter) await M.act({ type: 'key', keys: 'enter', why: 'enter' });
                         if (ar && ar.note) { const n = document.createElement('div'); n.className = 'chk'; n.textContent = ar.note; li.appendChild(n); }
                         if (a.type === 'click' || a.type === 'tap') { clicks++; run.mark = (a.x != null) ? { x: a.x, y: a.y, n: clicks } : null; }
                         li.classList.add('done'); li.querySelector('.st').textContent = a.refined ? 'done · aimed' : 'done';

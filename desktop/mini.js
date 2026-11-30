@@ -292,42 +292,91 @@ function ps(script, env, timeout) {
 }
 const FOCUS_PS = `
 Add-Type -TypeDefinition @"
-using System; using System.Runtime.InteropServices;
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
 public class ZPW {
+ public delegate bool EnumProc(IntPtr h, IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+ [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+ [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+ [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+ [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
+ [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
- [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+ [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool f);
+ [DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr h, bool f);
+ [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+ [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+ // every normal window on screen: handle, process id, title, and whether Windows hides it (another virtual desktop)
+ public static List<object[]> Windows() {
+  var list = new List<object[]>();
+  EnumWindows((h, l) => {
+   if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
+   if ((GetWindowLong(h, -20) & 0x80) != 0) return true;
+   var sb = new StringBuilder(512); GetWindowText(h, sb, 512); if (sb.Length == 0) return true;
+   uint pid; GetWindowThreadProcessId(h, out pid);
+   int cloaked = 0; DwmGetWindowAttribute(h, 14, out cloaked, 4);
+   list.Add(new object[] { h, (int)pid, sb.ToString(), cloaked != 0 });
+   return true; }, IntPtr.Zero);
+  return list;
+ }
+ // Windows only lets the app you're using pick the front window, so borrow its input queue for a moment,
+ // and if that still doesn't work, minimise and restore the window (that always brings it forward)
+ public static bool Front(IntPtr h) {
+  if (IsIconic(h)) ShowWindow(h, 9);
+  uint p; IntPtr fg = GetForegroundWindow();
+  uint ft = GetWindowThreadProcessId(fg, out p), tt = GetWindowThreadProcessId(h, out p), me = GetCurrentThreadId();
+  keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+  if (ft != me) AttachThreadInput(me, ft, true);
+  if (tt != me && tt != ft) AttachThreadInput(me, tt, true);
+  BringWindowToTop(h); ShowWindow(h, 5); SetForegroundWindow(h); SwitchToThisWindow(h, true);
+  if (ft != me) AttachThreadInput(me, ft, false);
+  if (tt != me && tt != ft) AttachThreadInput(me, tt, false);
+  System.Threading.Thread.Sleep(200);
+  if (GetForegroundWindow() != h) { ShowWindow(h, 6); System.Threading.Thread.Sleep(150); ShowWindow(h, 9); System.Threading.Thread.Sleep(250); SetForegroundWindow(h); }
+  System.Threading.Thread.Sleep(100);
+  return GetForegroundWindow() == h;
+ }
 }
 "@
 $name = ($env:ZP_NAME + '').ToLower()
 $norm = { param($x) (($x + '').ToLower() -replace '[^a-z0-9]', '') }
-$words = @($name -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 2 })
+$words = @($name -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 2 } | ForEach-Object { & $norm $_ })
 if ($words.Count -eq 0) { $words = @(& $norm $name) }
 $since = [long]$env:ZP_SINCE
-$skip = '^(powershell|pwsh|conhost|explorer|ApplicationFrameHost|SearchHost|SearchApp|ShellExperienceHost|StartMenuExperienceHost|TextInputHost|Zelpophai AI|electron)$'
-$procs = @(Get-Process | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.Id -ne $PID -and $_.ProcessName -notmatch $skip })
-$score = { param($p) $t = & $norm ($p.MainWindowTitle + ' ' + $p.ProcessName); $n = 0; foreach ($w in $words) { if ($t.Contains((& $norm $w))) { $n++ } }; $n }
-$hit = $null
-$need = [Math]::Max(1, [Math]::Ceiling($words.Count / 2))
-$fresh = @()
-if ($since -gt 0) {
-  $t0 = [DateTimeOffset]::FromUnixTimeMilliseconds($since).LocalDateTime
-  $fresh = @($procs | Where-Object { try { $_.StartTime -ge $t0 } catch { $false } } | Sort-Object { try { $_.StartTime } catch { [DateTime]::MinValue } } -Descending)
+$t0 = if ($since -gt 0) { [DateTimeOffset]::FromUnixTimeMilliseconds($since).LocalDateTime } else { $null }
+$skip = '^(powershell|pwsh|conhost|ApplicationFrameHost|SearchHost|SearchApp|ShellExperienceHost|StartMenuExperienceHost|TextInputHost|Zelpophai AI|electron|LockApp)$'
+$procs = @{}
+$wins = foreach ($w in [ZPW]::Windows()) {
+  $pid2 = $w[1]
+  if (-not $procs.ContainsKey($pid2)) { $procs[$pid2] = Get-Process -Id $pid2 -ErrorAction SilentlyContinue }
+  $p = $procs[$pid2]; if (-not $p -or $p.ProcessName -match $skip -or $pid2 -eq $PID) { continue }
+  if ($p.ProcessName -eq 'explorer' -and $w[2] -match '^(Program Manager)$') { continue }
+  $t = & $norm ($w[2] + ' ' + $p.ProcessName); $n = 0; foreach ($x in $words) { if ($t.Contains($x)) { $n++ } }
+  $st = try { $p.StartTime } catch { [DateTime]::MinValue }
+  [pscustomobject]@{ h = $w[0]; title = $w[2]; proc = $p.ProcessName; score = $n; fresh = ($t0 -and $st -ge $t0); cloaked = $w[3]; start = $st }
 }
-# 1) a window that just opened and matches the name, 2) any window matching the name best, 3) any window that just opened
-$a = @($fresh | Where-Object { (& $score $_) -ge 1 })
-if ($a.Count -gt 0) { $hit = $a[0] }
-if (-not $hit) { $b = @($procs | Where-Object { (& $score $_) -ge $need } | Sort-Object { & $score $_ } -Descending); if ($b.Count -gt 0) { $hit = $b[0] } }
-if (-not $hit -and $fresh.Count -gt 0) { $hit = $fresh[0] }
+$need = [Math]::Max(1, [Math]::Ceiling($words.Count / 2))
+# 1) a window that just opened and matches the name, 2) the best name match (on this desktop first), 3) any window that just opened
+$hit = $wins | Where-Object { $_.fresh -and $_.score -ge 1 } | Sort-Object cloaked, @{ Expression = 'score'; Descending = $true } | Select-Object -First 1
+if (-not $hit) { $hit = $wins | Where-Object { $_.score -ge $need } | Sort-Object cloaked, @{ Expression = 'score'; Descending = $true }, @{ Expression = 'start'; Descending = $true } | Select-Object -First 1 }
+if (-not $hit) { $hit = $wins | Where-Object { $_.fresh -and -not $_.cloaked } | Sort-Object @{ Expression = 'start'; Descending = $true } | Select-Object -First 1 }
 if ($hit) {
-  $h = $hit.MainWindowHandle
-  if ([ZPW]::IsIconic($h)) { [void][ZPW]::ShowWindow($h, 9) } else { [void][ZPW]::ShowWindow($h, 5) }
-  [ZPW]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [ZPW]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
-  [void][ZPW]::SetForegroundWindow($h); [void][ZPW]::BringWindowToTop($h)
-  @{ title = $hit.MainWindowTitle; proc = $hit.ProcessName } | ConvertTo-Json -Compress
+  $ok = $false
+  if (-not $hit.cloaked) { $ok = [ZPW]::Front([IntPtr]$hit.h) }
+  @{ title = $hit.title; proc = $hit.proc; ok = $ok; other_desktop = [bool]$hit.cloaked } | ConvertTo-Json -Compress
 }`;
+function frontNote(w, none) {
+    if (!w) return none || 'no window found';
+    const n = `"${w.title || w.proc}"`;
+    if (w.ok) return `${n} is now in front (confirmed)`;
+    if (w.other_desktop) return `${n} is open on another virtual desktop — switch desktops (win+ctrl+left/right) or ask the user`;
+    return `${n} is open but Windows wouldn't bring it to the front — click its button on the taskbar, or use alt+tab`;
+}
 async function focusWindow(name, since) {
     if (process.platform !== 'win32') return null;
     const out = await ps(FOCUS_PS, { ZP_NAME: String(name || '').slice(0, 120), ZP_SINCE: String(since || 0) }, 15000);
@@ -336,14 +385,16 @@ async function focusWindow(name, since) {
 // keep checking for the new window for a while (games and launchers can be slow), then bring it forward
 async function waitAndFocus(name, since, maxMs) {
     const end = Date.now() + (maxMs || 15000);
+    let last = null;
     await sleep(1500);
     while (Date.now() < end) {
         if (!control) return null;
         const w = await focusWindow(name, since);
-        if (w) { await sleep(600); return w; }
+        if (w && (w.ok || w.other_desktop || Date.now() > end - 4000)) { await sleep(400); return w; }
+        if (w) last = w;
         await sleep(1500);
     }
-    return null;
+    return last;
 }
 // Look for a program (.exe) or shortcut by name in the places people keep them, on every drive.
 const FIND_PS = `
@@ -414,13 +465,14 @@ async function runAction(a) {
         // 1.7: wait for its window and bring it to the front (it often opens behind Chrome or another app)
         const since = Date.now() - 1500, name = await launchApp(String(a.app || '').slice(0, 120));
         const w = await waitAndFocus(name, since, 20000);
-        return { note: w ? `its window "${w.title || w.proc}" is now in front` : 'no window appeared yet (it may still be loading — wait and look again)' };
+        return { note: frontNote(w, 'no window appeared yet (it may still be loading — wait and look again)') };
     }
     if (t === 'focus') {
         const w = await focusWindow(String(a.app || '').slice(0, 120), 0);
-        if (!w) throw new Error(`no open window matching "${a.app}"`);
-        await sleep(400);
-        return { note: `"${w.title || w.proc}" is now in front` };
+        if (!w) throw new Error(`no open window matching "${a.app}" — it may be closed; launch it again`);
+        await sleep(300);
+        if (!w.ok) throw new Error(frontNote(w));
+        return { note: frontNote(w) };
     }
     if (t === 'find_file') {
         const found = await findFiles(String(a.name || a.app || '').slice(0, 80));
@@ -437,7 +489,7 @@ async function runAction(a) {
             p.on('error', () => {}); p.unref();
         } else { const err = await shell.openPath(fp); if (err) throw new Error(err); }
         const w = await waitAndFocus(path.basename(fp).replace(/\.(exe|lnk|url)$/i, ''), since, 25000);
-        return { note: w ? `it opened and "${w.title || w.proc}" is now in front` : 'started — no window yet (games can take a while; wait and look again)' };
+        return { note: frontNote(w, 'started — no window yet (games can take a while; wait and look again)') };
     }
     if (t === 'open') {
         const url = String(a.url || '');

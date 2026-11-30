@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.30 — 2026-12-01
+- Mini window switching: stronger, verified bring-to-front (desktop 1.7.1); Run-box newline fix.
+
 ## 26.7.29 — 2026-12-01
 - Mini pastes long/multi-line text in one action (clipboard restored); prompt pushes fewer, fuller steps.
 

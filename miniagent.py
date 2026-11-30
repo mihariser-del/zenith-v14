@@ -52,8 +52,11 @@ ACTION_TYPES = {"click", "move", "drag", "type", "key", "scroll", "wait", "open"
 NEW_ACTIONS = {"focus", "find_file", "run_file"}      # only sent to desktop apps that understand them (1.7+)
 DO_EXTRA = """
 More actions (this PC's Zelpophai app supports them):
-- {"type":"focus","app":"Roblox","why":"bring its window in front"}   (brings an already-open window to the front, by app or window name —
-  use it whenever the app you need is open but hidden behind other windows; "launch" already does this for apps it opens)
+- {"type":"focus","app":"Notepad","why":"bring its window in front"}   (brings an already-open window to the front, by app name or
+  window title — use it to switch between apps instead of minimising other windows; "launch" already does this for apps it opens)
+The result of launch / focus / run_file says whether the window is confirmed in front. If it says Windows wouldn't bring it
+forward, click the app's button on the taskbar or use alt+tab; if it's on another virtual desktop, switch with win+ctrl+left/right.
+Before typing into an app, make sure it's really the window in front — otherwise your text goes into the wrong app.
 - {"type":"find_file","name":"Forza Horizon","why":"look for the game's program"}   (searches Desktop, Downloads, Documents,
   Program Files and game folders on every drive for a program/shortcut with that name and tells you the paths it found)
 - {"type":"run_file","path":"D:\\Games\\Forza Horizon 5\\ForzaHorizon5.exe","why":"start the game"}   (runs a file that

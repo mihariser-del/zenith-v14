@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.23 — 2026-11-30
+- Wrapped cards auto-fit short windows (zoom), picture grid capped at 6 with stats, tips hidden when cramped.
+
 ## 26.7.22 — 2026-11-30
 - Wrapped rebuilt: guess game, rank ring, calendar heatmap, 24-hour clock, AI year-in-one-word / themes / awards / song / next-year wish (cached per user), sound, new visuals and share image.
 

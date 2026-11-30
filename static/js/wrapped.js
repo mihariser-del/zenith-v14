@@ -38,6 +38,7 @@
   #zw .top button:hover{background:rgba(255,255,255,.26)}
   #zw .sl{position:absolute;inset:0;isolation:isolate;padding:86px 26px 46px;display:flex;flex-direction:column;justify-content:center;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s;background:var(--c)}
   #zw .sl.on{opacity:1;visibility:visible;transition:opacity .5s}
+  #zw .in{display:flex;flex-direction:column;width:100%;flex:none}
   #zw .mesh{position:absolute;inset:-20%;z-index:-2;background:radial-gradient(35% 40% at 20% 20%,var(--a),transparent 70%),radial-gradient(40% 45% at 85% 80%,var(--b),transparent 70%),radial-gradient(30% 35% at 70% 25%,color-mix(in srgb,var(--a) 50%,var(--b)),transparent 70%);filter:blur(30px);opacity:.85;animation:zwMesh 16s ease-in-out infinite alternate}
   @keyframes zwMesh{0%{transform:translate(0,0) rotate(0) scale(1)}50%{transform:translate(6%,-4%) rotate(8deg) scale(1.08)}100%{transform:translate(-5%,5%) rotate(-6deg) scale(1.02)}}
   #zw .grain{position:absolute;inset:0;z-index:-1;background-image:${GRAIN};mix-blend-mode:overlay;opacity:.35;pointer-events:none}
@@ -169,7 +170,7 @@
   #zw .load p{font-size:15px;opacity:.75;margin-top:6px}
   #zw .conf{position:absolute;inset:0;pointer-events:none;z-index:6}
   #zw .help{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font-size:12px;opacity:.45;white-space:nowrap}
-  @media (max-width:520px){#zw .help{display:none}}
+  @media (max-width:520px),(max-height:960px){#zw .help{display:none}}
   @media (prefers-reduced-motion:reduce){#zw .mesh,#zw .grid img,#zw .sl.on .vinyl,#zw .orb *{animation:none!important}#zw .an,#zw .pop,#zw .tile,#zw .yr span,#zw .word span,#zw .cal i,#zw .grid div{opacity:1!important;transform:none!important;animation:none!important}}
   .zw-invite{position:fixed;right:18px;bottom:18px;z-index:9000;width:min(340px,calc(100vw - 36px));padding:18px 18px 15px;border-radius:20px;color:#fff;font-family:Inter,system-ui,sans-serif;overflow:hidden;
     background:linear-gradient(135deg,#4f46e5,#9333ea 55%,#db2777);box-shadow:0 18px 50px rgba(79,70,229,.45);animation:zwPop .6s cubic-bezier(.2,.9,.3,1.3)}
@@ -261,7 +262,7 @@
       add(`<div class="k an">Messages</div><h2 class="an d1">You sent</h2><div class="big an d1" data-count="${D.messages}">0</div>
         <h2 class="an d2" style="margin-top:0">messages</h2>
         <div class="duo an d3"><div><b>${fmt(D.words)}</b><span>words typed</span></div><div><b>${D.pages >= 1 ? fmt(Math.round(D.pages)) : '<1'}</b><span>pages of a book</span></div>
-        <div><b>${fmt(D.questions)}</b><span>questions asked</span></div><div><b>${fmt(D.chats)}</b><span>chats started</span></div></div>`, { chime: true });
+        ${D.questions ? `<div><b>${fmt(D.questions)}</b><span>questions asked</span></div>` : `<div><b>${fmt(D.longest)}</b><span>words in your longest message</span></div>`}<div><b>${fmt(D.chats)}</b><span>chats started</span></div></div>`, { chime: true });
 
       if (D.top_pct && D.top_pct <= 50) {
         const frac = Math.max(0.04, 1 - D.top_pct / 100);
@@ -318,7 +319,7 @@
     }
     if (D.pictures || D.videos || D.cards || D.memories) {
       const sts = [[D.pictures, 'pictures made'], [D.videos, 'videos made'], [D.cards, 'study cards'], [D.memories, 'memories saved']].filter((x) => x[0]).slice(0, 4);
-      const n = Math.max(3, Math.floor(Math.min(9, D.picture_urls.length) / 3) * 3);
+      const n = Math.max(3, Math.floor(Math.min(sts.length > 2 ? 6 : 9, D.picture_urls.length) / 3) * 3);
       add(`<div class="k an">You made things</div><h2 class="an d1">${D.pictures ? `<span class="hl">${fmt(D.pictures)}</span> picture${D.pictures === 1 ? '' : 's'} brought to life` : 'Look what you made'}</h2>
         ${D.picture_urls.length ? `<div class="grid">${D.picture_urls.slice(0, n).map((u, i) => `<div style="animation-delay:${0.6 + i * 0.12}s"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.visibility='hidden'"></div>`).join('')}</div>` : ''}
         <div class="duo an d4">${sts.map((x) => `<div><b>${fmt(x[0])}</b><span>${x[1]}</span></div>`).join('')}</div>`);
@@ -371,6 +372,14 @@
     })(t1);
   }
 
+  // shrink a card's content to fit when the screen is short or there's a lot on it
+  function fit(el) {
+    const inn = el && el.querySelector('.in'); if (!inn) return;
+    inn.style.zoom = 1;
+    const cs = getComputedStyle(el), avail = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const h = inn.scrollHeight;
+    if (h > avail && avail > 0) inn.style.zoom = Math.max(0.5, (avail - 4) / h).toFixed(3);
+  }
   function show(i) {
     const prevIdx = idx;
     idx = Math.max(0, Math.min(slides.length - 1, i));
@@ -383,6 +392,7 @@
     stg.classList.toggle('end', !!S.last); stg.classList.toggle('game', !!S.game && !S.answered);
     const P = PAL[idx % PAL.length]; root.style.setProperty('--ga', P[0]); root.style.setProperty('--gb', P[1]);
     const el = els[idx];
+    fit(el);
     const cnt = el.querySelector('[data-count]'); if (cnt) { cnt.textContent = '0'; setTimeout(() => cnt.isConnected && countUp(cnt), reduce ? 0 : 450); }
     const fg = el.querySelector('.ring .fg'); if (fg) { fg.style.strokeDashoffset = 691; requestAnimationFrame(() => requestAnimationFrame(() => { fg.style.strokeDashoffset = 691 * (1 - (+fg.dataset.frac || 0)); })); }
     root.querySelectorAll('.bars i b').forEach((b, k) => { b.style.width = k < idx ? '100%' : '0'; });
@@ -515,7 +525,7 @@
     const stg = root.querySelector('.st');
     stg.innerHTML = `<div class="bars">${slides.map(() => '<i><b></b></i>').join('')}</div>
       <div class="top"><span class="lg">Z</span><span>Wrapped ${D.year}</span><span class="sp"></span><button type="button" data-zw="snd" aria-label="${sfx.on ? 'Sound on' : 'Sound off'}" title="Sound (M)">${sfx.on ? '🔊' : '🔇'}</button><button type="button" data-zw="close" aria-label="Close" title="Close (Esc)">✕</button></div>
-      ${slides.map((S, i) => { const P = PAL[i % PAL.length]; return `<section class="sl" style="--a:${P[0]};--b:${P[1]};--c:${P[2]}"><div class="mesh"></div><div class="grain"></div>${S.html}</section>`; }).join('')}
+      ${slides.map((S, i) => { const P = PAL[i % PAL.length]; return `<section class="sl" style="--a:${P[0]};--b:${P[1]};--c:${P[2]}"><div class="mesh"></div><div class="grain"></div><div class="in">${S.html}</div></section>`; }).join('')}
       <div class="tapl"></div><div class="tapr"></div><canvas class="conf"></canvas>`;
     root.insertAdjacentHTML('beforeend', '<div class="help">← → to move · hold to pause · M for sound · Esc to close</div>');
     let downT = 0;
@@ -540,6 +550,7 @@
       root.addEventListener('pointerleave', () => { stg.style.transform = ''; });
     }
     document.addEventListener('visibilitychange', () => { paused = document.hidden; });
+    window.addEventListener('resize', () => { if (root) fit(root.querySelectorAll('.sl')[idx]); });
     idx = -1; show(0); raf = requestAnimationFrame(tick);
     try { localStorage.setItem('zp_wrapped_seen_' + D.year, '1'); } catch (e) {}
   }

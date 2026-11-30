@@ -47,10 +47,11 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.22"
+VERSION = "26.7.23"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    "26.7.23 Fixed Wrapped on shorter screens: every card now fits fully in the window (no more titles running into the top bar or stats cut off at the bottom), the pictures card shows up to 6 pictures when there are other things to show, and the keyboard tips hide when there's no room.",
     "26.7.22 Wrapped, rebuilt: it starts with a game (guess how many messages you sent), shows your rank among everyone, a calendar of every day you showed up, a 24-hour clock of when you chat, your year in ONE word, your big themes and three funny awards picked by Zelpophai from your chats, the song of your year on a spinning record, and a wish for next year. Each card has its own moving colours and animations, there's soft background music (press M or the speaker to mute), and the picture you save or share looks much better.",
     "26.7.21 New: Your year with Zelpophai (Wrapped) — a set of colourful story cards with how many messages you sent, the days you showed up and your longest streak, your busiest month and hour, your chat personality (Night Owl, Early Bird…), your top topics and biggest chats, your very first message, the pictures you made and your favourite features. The last card can be saved as a picture or shared. Open it from your account menu, type /wrapped, or tap the card that appears at the end of the year.",
     "26.7.20 Fixed: the \"What's new\" list could fail to load after the last few updates. Full system check: every page and feature tested for the Owner, signed-in users, guests and visitors — no other errors found.",
@@ -244,6 +245,7 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    "26.7.23 Owner: wrapped.js — slide content wrapped in .in and auto-fitted with CSS zoom (min 0.5) on show/resize; picture grid capped at 6 when there are 3+ stats; .help hidden under 960px tall; '0 questions asked' replaced by longest-message words.",
     "26.7.22 Owner: Wrapped v2 — /api/wrapped adds top_pct (rank by user messages among non-guests, shown if ≥5 people and top 50%), questions, night_messages, longest, daily[] (heatmap) and story{word, headline, themes, awards, song, next} from one LIGHT_MODEL JSON call over chat titles only (no message text), cached in user_data key wrapped<year> and refreshed after +15% messages; feature 'wrapped' in ai_meter; fallback story if the call fails. wrapped.js rewritten: 15 possible cards, guess game, SVG rank ring, 53×7 calendar, radial hour clock, letter-drop word, flip-in awards, vinyl, WebAudio pad/whoosh/chime (zw_sound), 3D tilt, better 1080×1350 share image.",
     "26.7.21 Owner: wrapped.py GET /api/wrapped?year&tz (own data only, guests 403; messages by you incl. shared chats, local-time days/hours via tz offset, streak, topics from chat-title word counts, generated images from ![Generated image]() messages, VideoJob/StudyDay/Memory/AiUsage counts, persona from hour mix; nothing stored). static/js/wrapped.js story overlay (auto-advance 6.5 s, tap/arrow/hold, confetti, 1080×1350 canvas summary save/share), account-menu item, /wrapped command, one-time invite card 28 Nov–15 Jan.",
     "26.7.20 Owner: system check — 1,540 API calls over 321 routes as owner/free user/guest/logged-out (only the expected 503 from the unconfigured local billing webhook), 9 pages × 4 roles × desktop/phone with no JS or server errors, chat send verified for user and guest, pyflakes clean. Fixed /api/changelog/all and /whats-new 500s: 26.7.14-26.7.19 entries had been added as dicts instead of strings (now strings).",

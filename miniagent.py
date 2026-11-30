@@ -69,6 +69,10 @@ If an app you opened isn't visible (it opened behind other windows), click it on
 only an .exe in a folder, open File Explorer (win+e), go to that folder and double-click it.
 """
 ANDROID_ACTIONS = {"tap", "long_press", "type", "scroll", "back", "home", "recents", "notifications", "launch", "open", "wait"}
+# 26.7.31: Mini opens apps only from the Start menu or files — the Run box and command lines are rejected
+BLOCKED_KEYS = re.compile(r"^(win\+r|ctrl\+shift\+enter|win\+x)$")
+BLOCKED_APP = re.compile(r"\b(command prompt|cmd(\.exe)?|powershell|pwsh|windows terminal|terminal|wt(\.exe)?|run)\b", re.I)
+BLOCKED_FILE = re.compile(r"\.(bat|cmd|ps1|vbs|js|wsf|msc|reg|scr|com)$", re.I)
 RISKY_APP = re.compile(r"\b(uninstall|remove|reset|format|recovery|regedit|registry|command prompt|powershell|terminal|cmd)\b", re.I)
 KEY_RE = re.compile(r"^[a-z0-9+\-]{1,40}$")
 _TASKS: dict = {}               # Do-mode task tickets: id → {user, t, steps}
@@ -373,6 +377,10 @@ Rules:
   never repeat the exact same failed action more than once.
 - Aim at the centre of buttons, links, icons and boxes, not their edges. For small targets say exactly what it is in
   "why" (e.g. "the blue Sign in button at the top right") — the app zooms in on that spot to place the click precisely.
+- How to open things — ONLY these ways: "launch" (apps from the Start menu), the Start menu itself (press win, type the
+  name, press enter), File Explorer (win+e, then double-click the file or program), or find_file + run_file when available.
+  Never use the Run box (win+r), Command Prompt, PowerShell, Windows Terminal or typed commands — they are blocked and
+  will be rejected.
 - To open a program use "launch" with its exact name from INSTALLED APPS (e.g. "Minecraft Launcher", "Roblox Player", "Proton VPN"). If it's not in the list, say so, or try win, type the name, enter. Games and launchers can take 5-20 seconds to appear: add a "wait" and check the next screenshot.
 - Prefer reliable keyboard shortcuts (ctrl+l for the address bar, ctrl+f to find).
 - Set "risky": true for anything that sends, posts, submits, buys, pays, deletes, uninstalls, closes unsaved work, changes settings or accounts, or can't easily be undone. The user is asked before risky steps.
@@ -389,10 +397,10 @@ When something goes wrong (this matters — recover by yourself, don't give up):
   (f5 to reload), or go a different way. A download or install in progress: "wait" and check again.
 - Wrong window or app in front: bring the right one forward (click it on the taskbar, alt+tab, or "launch" it again).
 - Can't find something: scroll, maximise the window (win+up), use the app's search box or ctrl+f, or use a more direct
-  route (e.g. a file you downloaded is in the Downloads folder: win+r, type %USERPROFILE%\\Downloads, enter).
+  route (e.g. a file you downloaded is in the Downloads folder: win+e, then click Downloads on the left).
 - If the same thing failed twice, change approach completely — another button, a keyboard shortcut, the search box,
   a right-click menu, or a different app. Known reliable routes: set a picture as the desktop background by
-  right-clicking the image file in File Explorer → "Set as desktop background"; open folders with win+e or win+r.
+  right-clicking the image file in File Explorer → "Set as desktop background"; open folders with win+e.
 - Only ask the user ("question") as a LAST resort: after two genuinely different attempts failed, or when you need
   something only they know or may do (a password, a choice between options). Then say exactly what you see and what
   you need, e.g. "I can't find a GTA folder on the desktop — which folder is it in?".
@@ -457,8 +465,9 @@ class StepIn(BaseModel):
     memory: list = []       # 26.7.28: facts it saved for later steps
 
 
-def _clean_actions(raw, w, h, caps=()) -> list:
+def _clean_actions(raw, w, h, caps=(), blocked=None) -> list:
     out = []
+    blocked = blocked if blocked is not None else []
     if not isinstance(raw, list):
         return out
     clamp = lambda v, hi: max(0, min(int(round(float(v))), max(0, hi - 1)))
@@ -482,6 +491,9 @@ def _clean_actions(raw, w, h, caps=()) -> list:
                 act["path"] = str(a.get("path", "")).strip()[:400]
                 if not re.match(r"^[A-Za-z]:\\[^<>\"|?*\n]+\.(exe|lnk|url)$", act["path"], re.I):
                     continue
+                if BLOCKED_APP.search(act["path"].rsplit("\\", 1)[-1].rsplit(".", 1)[0]):
+                    blocked.append(act["path"])
+                    continue
             if t in ("click", "move", "scroll", "drag"):
                 act["x"], act["y"] = clamp(a["x"], w), clamp(a["y"], h)
             if t == "click":
@@ -500,6 +512,9 @@ def _clean_actions(raw, w, h, caps=()) -> list:
                 if not KEY_RE.match(keys):
                     continue
                 act["keys"] = keys
+                if BLOCKED_KEYS.match(keys):
+                    blocked.append(keys)
+                    continue
                 if re.search(r"(alt\+f4|ctrl\+w|delete|shift\+del|win\+l|ctrl\+alt)", keys):
                     act["risky"] = True
             if t == "wait":
@@ -509,6 +524,9 @@ def _clean_actions(raw, w, h, caps=()) -> list:
                 if not app:
                     continue
                 act["app"] = app
+                if BLOCKED_APP.search(app):
+                    blocked.append(app)
+                    continue
                 if RISKY_APP.search(app):
                     act["risky"] = True
             if t == "open":
@@ -759,7 +777,8 @@ async def step(req: StepIn, request: Request, db: AsyncSession = Depends(get_db)
                 "question": "I couldn't work out what to do here. Can you tell me what to click next, or put the right window in front and say \"go\"?",
                 **({"left": left} if left is not None else {})}
     tk["fails"] = 0
-    actions = _clean_android(out.get("actions"), w, h, ids) if android else _clean_actions(out.get("actions"), w, h, caps)
+    blocked = []
+    actions = _clean_android(out.get("actions"), w, h, ids) if android else _clean_actions(out.get("actions"), w, h, caps, blocked)
     question = out.get("question")
     new_plan = [str(x)[:120] for x in (out.get("plan") or []) if str(x).strip()][:15] if isinstance(out.get("plan"), list) else []
     try:
@@ -777,6 +796,8 @@ async def step(req: StepIn, request: Request, db: AsyncSession = Depends(get_db)
         "done": bool(out.get("done")) and not actions,
         "question": str(question)[:400] if question else None,
     }
+    if blocked:
+        res["blocked"] = [f"{b}: rejected — Mini only opens apps from the Start menu or files (no Run box or command lines)" for b in blocked[:4]]
     if not res["actions"] and not res["done"] and not res["question"]:
         # its actions were all unusable (bad coordinates, unknown type…): look again rather than stop half-way
         res["actions"] = [{"type": "wait", "ms": 800, "why": "look again", "risky": False}]

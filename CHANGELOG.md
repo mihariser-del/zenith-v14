@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.31 — 2026-12-01
+- Mini opens apps only from Start or files; Run box and command lines are rejected.
+
 ## 26.7.30 — 2026-12-01
 - Mini window switching: stronger, verified bring-to-front (desktop 1.7.1); Run-box newline fix.
 

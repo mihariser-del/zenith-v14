@@ -373,6 +373,7 @@
                 if (res.retry && run.retries < 3) {   // the server couldn't read this screen: look again
                     run.retries++; logEl(`<div class="say" style="opacity:.75">${esc(res.say || 'Looking again…')}</div>`, 'step');
                     for (const a of res.actions || []) { try { await M.act(a); } catch (e) {} }
+                    if ((res.blocked || []).length) run.notes.push({ say: res.say || '', actions: [], result: res.blocked.join('; ') });
                     continue;
                 }
                 run.retries = 0;
@@ -433,6 +434,7 @@
                         if (/Stopped/.test(msg)) break;
                     }
                 }
+                (res.blocked || []).forEach((b) => results.push(b));   // 26.7.31: tell it which steps were refused
                 run.notes.push({ say: res.say || '', actions: res.actions, result: results.join('; ') || 'nothing done' });
             }
         } catch (e) {

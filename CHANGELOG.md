@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.28 — 2026-12-01
+- Mini chains: running progress + saved notes, 15-step plans, up-front questions. Mini chats moved into a Mini Agent project. Compact tools row and taller chat list in the sidebar.
+
 ## 26.7.27 — 2026-12-01
 - Mini: launched apps brought to the front; new focus / find_file / run_file actions (desktop 1.7.0).
 

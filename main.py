@@ -47,10 +47,11 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.27"
+VERSION = "26.7.28"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    "26.7.28 Mini is better at long requests with several parts (\"open Roblox, join my last game, then message Sam on Discord\"): plans can have up to 15 steps (one per part), it keeps a running summary of the whole task so early parts aren't forgotten, it can note things it reads (a code, a link, a name) and use them later, it only ticks a step off once it can see it's done, and it asks any yes/no questions for risky parts at the start so the rest runs without stopping. Mini's saved chats now live in a \"Mini Agent\" project (open Projects) instead of the chat list, and the chat list is bigger: the tools above it can fold into one row of icons (it does this by itself on smaller screens).",
     "26.7.27 Mini (Do mode) on Windows: apps it opens are now brought to the front, even when Chrome or other windows are in the way, and it can bring any open app forward when it's hidden. It can also find programs that aren't in the Start menu — like a game that's just an .exe in a folder (e.g. \"open Forza Horizon\") — by searching your Desktop, Downloads, Documents, Program Files and game folders on every drive, then start it. Needs the Windows app 1.7 (it updates itself).",
     "26.7.26 Mini (Do mode) handles problems much better: it no longer stops to say \"I couldn't work out the next step\" — if it has trouble it looks again, tries a backup AI, and keeps going. It now closes pop-ups, waits for downloads and pages, brings the right window forward, tries a different way when something fails twice, and only asks you as a last resort (and then says exactly what it needs). A busy AI or a dropped connection is retried automatically instead of ending the task.",
     "26.7.25 Coding AGT. now runs on Anthropic's best models. Pick from the model menu: Claude Fable 5.2 (the most capable — Ultimate), Claude Opus 5.5 and Claude Sonnet 5.5 (Pro and Ultimate), GPT-6 Sol, or Fast. It starts on the best model your plan includes.",
@@ -249,6 +250,7 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    "26.7.28 Owner: miniagent — progress + remember fields (client keeps run.progress / run.memory ≤20 and sends them back as PROGRESS SO FAR / NOTES YOU SAVED), plan cap 15, multi-part rules, up-front questions; Project.kind ('mini') + mini_project(); /api/mini/save writes into it; one-time move_mini_chats_once (setting mini_project_v1) moves old 'Mini agent' folder chats; ChatResponse.in_mini hides them from the sidebar. Sidebar: #sb-tools-fold compact 6-column icon grid (zp_tools_compact; auto under 900 px tall), chat list min-height 150 (Christmas was 70).",
     "26.7.27 Owner: desktop 1.7.0 — mini.js FOCUS_PS (user32 ShowWindow/SetForegroundWindow + alt trick; picks new-and-matching, then best name match, then newest window), launch waits up to 20 s and focuses; new actions focus / find_file (FIND_PS: user folders, Program Files, LocalAppData\\Programs, Games/XboxGames/Steam/Epic/Riot/GOG on every drive and non-system drive roots, depth 3-4, filters setup/uninstall/crash helpers) / run_file (only paths find_file returned this task; spawns .exe with its folder as cwd); act() returns a note the model sees. Server sends these actions only when the panel reports caps (old apps get taskbar/alt+tab and File Explorer advice).",
     "26.7.26 Owner: miniagent _decide() — max_tokens 4000 (was 1200; thinking could eat it), Claude reasoning effort MINI_AGENT_DO_EFFORT=low, corrective retry for invalid/empty/stalled replies, backup model MINI_AGENT_DO_BACKUP (gemini-3.8-flash) on errors; tolerant _parse_json (fences, prose, trailing commas, cut-off JSON closed); 3-strike rule (wait + retry: true twice, then a specific question); unusable actions → retry instead of 'Finished'; recovery playbook in DO prompts (Windows + Android). mini.js: 3 tries with backoff for network/5xx/429/408, handles retry replies.",
     "26.7.25 Owner: codeagent CODE_MODELS (env CODE_AGENT_MODEL_FABLE/OPUS/SONNET; fable = owner/trusted/admin/ultimate, opus/sonnet/smart = + pro/friend, fast = all); /agent/status returns models + best; req.model '' = best allowed; Claude requests get cache_control on the system prompt and newest message (retry without on 400), no temperature, reasoning effort high, usage.include so ai_meter logs real tokens and cost; reasoning_details passed back between tool calls. Verified live with anthropic/claude-fable-5.2 (tool call + cached tool result).",
@@ -426,6 +428,11 @@ async def lifespan(app: FastAPI):
     await _invite_migrate()
     vault_tasks = [asyncio.create_task(backup_loop()), asyncio.create_task(alert_loop())]
     asyncio.create_task(_indexnow_ping())
+    try:
+        from miniagent import move_mini_chats_once
+        await move_mini_chats_once()
+    except Exception as e:
+        print(f"[mini] project move skipped: {e}")
     from chats import guest_purge_loop as _guest_purge
     asyncio.create_task(_guest_purge())   # guest chats are not kept (26.7.15)
     try:

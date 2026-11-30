@@ -218,6 +218,7 @@ const Chat = {
         const projects = {};
         const W = window.Workspace;
         all.filter(c => !c.pinned).forEach(c => {
+            if (c.in_mini || (c.project_id && W && (W.Projects.byId(c.project_id) || {}).kind === 'mini')) return;   // Mini's chats live in its project
             const pj = c.project_id && W ? W.Projects.byId(c.project_id) : null;
             if (pj) { (projects[pj.id] = projects[pj.id] || { p: pj, items: [] }).items.push(c); return; }
             const f = (c.folder || '').trim();

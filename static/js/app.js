@@ -898,6 +898,25 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     })();
 
+    // 26.7.28: fold the tools into one row of icons so the chat list has room. Your choice is remembered;
+    // until you choose, they fold by themselves on shorter screens.
+    (() => {
+        const nav = $('sidebar-tools'); if (!nav || $('sb-tools-fold')) return;
+        const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'sb-tools-fold';
+        nav.appendChild(btn);
+        let pref = null; try { pref = localStorage.getItem('zp_tools_compact'); } catch (e) {}
+        const set = (on) => {
+            nav.classList.toggle('zp-compact', on);
+            btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="6 15 12 9 18 15"/></svg>' + (on ? '' : 'Compact');
+            btn.title = on ? 'Show the tool names' : 'Fold the tools into one row (more room for chats)';
+            btn.setAttribute('aria-label', btn.title);
+        };
+        const auto = () => (pref == null ? window.innerHeight < 900 : pref === '1');
+        set(auto());
+        btn.addEventListener('click', () => { const on = !nav.classList.contains('zp-compact'); pref = on ? '1' : '0'; try { localStorage.setItem('zp_tools_compact', pref); } catch (e) {} set(on); });
+        window.addEventListener('resize', () => { if (pref == null) set(auto()); });
+    })();
+
     // 26.7.19: type anywhere — no need to click the message box first. A key typed while nothing else
     // is being edited goes straight into it; on a computer the box is also ready as soon as the app opens.
     (() => {

@@ -548,3 +548,17 @@ html.halloween body #chat-container .msg-wrapper.assistant .msg-bubble {
     html.light-theme body.light-theme #chat-container .msg-wrapper.assistant .msg-bubble { background: rgba(255, 255, 255, .92) !important; }
 }
 @media (max-width: 600px) { html body #chat-container .msg-wrapper.assistant .msg-bubble { padding: 12px 14px !important; } }
+
+/* 26.7.28: the tools above the chat list can fold into one compact row of icons, so the chat list gets the room */
+html body .sidebar .sb-tools.zp-compact { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 2px !important; padding-bottom: 4px !important; }
+html body .sidebar .sb-tools.zp-compact .btn { font-size: 0 !important; justify-content: center !important; padding: 8px 0 !important; gap: 0 !important; min-width: 0 !important; }
+html body .sidebar .sb-tools.zp-compact .btn svg { width: 18px !important; height: 18px !important; }
+html body .sidebar .sb-tools.zp-compact #live-chat-badge { position: absolute !important; top: 1px; right: 1px; font-size: 9px !important; padding: 1px 4px !important; }
+html body .sidebar .sb-tools #sb-tools-fold { grid-column: 1 / -1; display: flex !important; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 22px; margin-top: 2px; padding: 0 !important;
+    border: 0 !important; background: transparent !important; color: var(--text-secondary, #8b93a7) !important; font-size: 11.5px !important; font-weight: 600; cursor: pointer; border-radius: 7px !important; opacity: .75; }
+html body .sidebar .sb-tools #sb-tools-fold:hover { opacity: 1; background: rgba(127, 140, 255, .1) !important; }
+html body .sidebar .sb-tools #sb-tools-fold svg { width: 13px; height: 13px; transition: transform .2s; }
+html body .sidebar .sb-tools.zp-compact #sb-tools-fold { grid-column: auto; height: auto; margin: 0; font-size: 0 !important; }
+html body .sidebar .sb-tools.zp-compact #sb-tools-fold svg { transform: rotate(180deg); width: 17px; height: 17px; }
+/* the chat list always keeps a useful height (it scrolls inside) */
+html body .sidebar .chat-list { min-height: 150px !important; }

@@ -328,13 +328,25 @@ top and left edges. Use them to read positions accurately. A red ring with a num
 
 Reply with ONE JSON object and nothing else:
 {{"check": "did your previous actions work? one short sentence from what you see now (empty on step 1)",
-  "plan": ["only on step 1, or when the plan must change: 2-7 short steps for the whole task"],
+  "plan": ["only on step 1, or when the plan must change: 2-15 short steps for the whole task"],
   "plan_done": 0,
+  "progress": "one or two sentences: everything finished so far in the whole task and what's next",
+  "remember": ["facts you'll need later in this task, e.g. a code, link, name or number you just read (optional)"],
   "say": "one short sentence for the user about this step",
   "actions": [ ...0 to 4 actions... ],
   "done": false,
   "question": null}}
-"plan_done" is how many plan steps are finished now.
+"plan_done" is how many plan steps are finished now — only count a step once you can SEE on screen that it's really done.
+
+Requests with several parts ("open X, then do Y, then send Z"):
+- Make the plan one step per part, in order, and finish each part before starting the next. Re-read MY TASK often so no
+  part is forgotten, and only set "done": true when EVERY part is finished.
+- Keep "progress" up to date every turn — it's your memory of the whole task (older steps drop out of view).
+- Put anything you read on screen and will need later (a link, code, address, a name, a price) into "remember"; it is
+  shown back to you every turn under NOTES YOU SAVED. Use it later with "type" instead of going back to find it.
+- If some parts need the user's decision or are risky (sending, posting, buying, deleting), ask about ALL of them in one
+  "question" at the start (step 1), so the rest of the task can run without stopping. Their answer counts for the
+  whole task.
 
 Actions (coordinates are pixels in THIS screenshot; aim at the centre of the thing):
 - {{"type":"click","x":120,"y":340,"button":"left","double":false,"why":"open the File menu","risky":false}}
@@ -388,8 +400,10 @@ Each turn you get a screenshot ({w}x{h} pixels; x to the right, y downwards) and
 
 Reply with ONE JSON object and nothing else:
 {{"check": "did your previous actions work? one short sentence (empty on step 1)",
-  "plan": ["only on step 1, or when the plan must change: 2-7 short steps"],
+  "plan": ["only on step 1, or when the plan must change: 2-15 short steps, one per part of the request"],
   "plan_done": 0,
+  "progress": "one or two sentences: everything finished so far and what's next",
+  "remember": ["facts to keep for later in this task (optional)"],
   "say": "one short sentence for the user about this step",
   "actions": [ ...0 to 3 actions... ],
   "done": false,
@@ -432,6 +446,8 @@ class StepIn(BaseModel):
     plan: list = []         # the plan so far, so it isn't re-made every step
     task_id: str = ""       # from step 1's reply
     caps: list = []         # extra actions this desktop app understands (1.7+: focus, find_file, run_file)
+    progress: str = ""      # 26.7.28: the model's running summary of the whole task
+    memory: list = []       # 26.7.28: facts it saved for later steps
 
 
 def _clean_actions(raw, w, h, caps=()) -> list:
@@ -689,7 +705,12 @@ async def step(req: StepIn, request: Request, db: AsyncSession = Depends(get_db)
         messages.append({"role": "assistant", "content": json.dumps(
             {"say": str(n.get("say", ""))[:300], "actions": n.get("actions", [])[:4]}, ensure_ascii=False)[:3000]})
         messages.append({"role": "user", "content": "Result: " + str(n.get("result", "done"))[:400]})
-    plan = [str(x)[:120] for x in (req.plan or []) if str(x).strip()][:7]
+    prog = re.sub(r"\s+", " ", str(req.progress or "")).strip()[:600]
+    mem = [re.sub(r"\s+", " ", str(x)).strip()[:240] for x in (req.memory or []) if str(x).strip()][-20:]
+    if prog or mem:
+        messages.append({"role": "user", "content": ("PROGRESS SO FAR (your own summary): " + prog if prog else "")
+                         + ("\nNOTES YOU SAVED:\n" + "\n".join("- " + m for m in mem) if mem else "")})
+    plan = [str(x)[:120] for x in (req.plan or []) if str(x).strip()][:15]
     if plan:
         messages.append({"role": "user", "content": "THE PLAN SO FAR:\n" + "\n".join(f"{i + 1}. {p}" for i, p in enumerate(plan))})
     now = f"Step {req.step}. Here is the screen now."
@@ -733,7 +754,7 @@ async def step(req: StepIn, request: Request, db: AsyncSession = Depends(get_db)
     tk["fails"] = 0
     actions = _clean_android(out.get("actions"), w, h, ids) if android else _clean_actions(out.get("actions"), w, h, caps)
     question = out.get("question")
-    new_plan = [str(x)[:120] for x in (out.get("plan") or []) if str(x).strip()][:7] if isinstance(out.get("plan"), list) else []
+    new_plan = [str(x)[:120] for x in (out.get("plan") or []) if str(x).strip()][:15] if isinstance(out.get("plan"), list) else []
     try:
         plan_done = max(0, int(out.get("plan_done") or 0))
     except (TypeError, ValueError):
@@ -743,6 +764,8 @@ async def step(req: StepIn, request: Request, db: AsyncSession = Depends(get_db)
         "check": str(out.get("check", "") or "")[:300],
         "plan": new_plan or None,
         "plan_done": plan_done,
+        "progress": re.sub(r"\s+", " ", str(out.get("progress") or "")).strip()[:600],
+        "remember": [re.sub(r"\s+", " ", str(x)).strip()[:240] for x in (out.get("remember") or []) if str(x).strip()][:5] if isinstance(out.get("remember"), list) else [],
         "actions": [] if question else actions,
         "done": bool(out.get("done")) and not actions,
         "question": str(question)[:400] if question else None,
@@ -953,6 +976,37 @@ async def transcribe(req: AudioIn, request: Request, db: AsyncSession = Depends(
 
 
 # ────────────────────────────────────────────────────── history ──
+async def mini_project(db, user_id):
+    """The "Mini Agent" project (26.7.28): everything Mini does is kept there instead of in the chat list."""
+    from database import Project
+    p = (await db.execute(select(Project).where(Project.user_id == user_id, Project.kind == "mini"))).scalars().first()
+    if not p:
+        p = Project(user_id=user_id, name="Mini Agent", emoji="🤖", color="#8b5cf6", kind="mini",
+                    instructions="Questions and tasks from Zelpophai Mini (Ctrl+Shift+Z), one chat per day.")
+        db.add(p)
+        await db.flush()
+    return p
+
+
+async def move_mini_chats_once():
+    """One-time: chats Mini saved in the old "Mini agent" folder move into each person's Mini Agent project."""
+    from database import async_session
+    from global_controls import _get_setting, _set_setting
+    async with async_session() as db:
+        if (await _get_setting(db, "mini_project_v1", "off")) == "on":
+            return 0
+        rows = (await db.execute(select(Chat).where(Chat.folder == "Mini agent"))).scalars().all()
+        projects = {}
+        for c in rows:
+            if c.user_id not in projects:
+                projects[c.user_id] = await mini_project(db, c.user_id)
+            c.project_id, c.folder = projects[c.user_id].id, ""
+        await db.commit()
+        await _set_setting(db, "mini_project_v1", "on")
+        print(f"[mini] moved {len(rows)} Mini chat(s) into Mini Agent projects")
+        return len(rows)
+
+
 class SaveIn(BaseModel):
     question: str
     answer: str
@@ -971,12 +1025,14 @@ async def save(req: SaveIn, request: Request, db: AsyncSession = Depends(get_db)
     if not q or not a:
         return {"ok": False}
     title = "Zelpophai Mini — " + datetime.now(timezone.utc).strftime("%d %b %Y")
+    proj = await mini_project(db, user.id)
     chat = (await db.execute(select(Chat).where(Chat.user_id == user.id, Chat.title == title,
-                                                Chat.folder == "Mini agent"))).scalars().first()
+                                                (Chat.project_id == proj.id) | (Chat.folder == "Mini agent")))).scalars().first()
     if not chat:
-        chat = Chat(user_id=user.id, title=title, folder="Mini agent", link_id=_new_link_id())
+        chat = Chat(user_id=user.id, title=title, link_id=_new_link_id())
         db.add(chat)
-        await db.flush()
+    chat.project_id, chat.folder = proj.id, ""
+    await db.flush()
     prefix = "🖥️ " if req.kind == "ask" else "🤖 Task: "
     db.add(Message(chat_id=chat.id, role="user", content=prefix + q))
     db.add(Message(chat_id=chat.id, role="assistant", content=a))

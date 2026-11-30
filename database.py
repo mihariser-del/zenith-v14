@@ -296,6 +296,7 @@ class Project(Base):
     emoji = Column(String(16), default="📁")
     color = Column(String(16), default="#6366f1")
     instructions = Column(Text, default="")
+    kind = Column(String(20), default="")      # 26.7.28: "mini" = the project Zelpophai Mini saves into
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
@@ -980,6 +981,7 @@ async def init_db():
             ("staff_messages", "reply_to", "INTEGER"),
             ("staff_messages", "edited", "BOOLEAN DEFAULT 0"),
             ("staff_messages", "reactions", "TEXT DEFAULT '{}'"),
+            ("projects", "kind", "VARCHAR(20) DEFAULT ''"),
         ]:
             try:
                 await conn.exec_driver_sql(f"ALTER TABLE {_t} ADD COLUMN {_col} {_ddl}")

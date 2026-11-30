@@ -29,6 +29,7 @@ class ChatResponse(BaseModel):
     assistant_id: int | None = None
     mine: bool = True            # False: someone else's shared chat you were invited into
     owner_name: str = ""
+    in_mini: bool = False        # 26.7.28: saved by Zelpophai Mini — lives in the Mini Agent project, not the sidebar
 
     model_config = {"from_attributes": True}
 
@@ -86,9 +87,13 @@ async def list_chats(request: Request, db: AsyncSession = Depends(get_db)):
     if shared_ids:
         oids = {c.user_id for c in chats if c.user_id != user.id}
         owners = {u.id: groupchats.name_of(u) for u in (await db.execute(select(_U).where(_U.id.in_(oids)))).scalars().all()}
+    from database import Project as _P
+    mini_ids = set((await db.execute(select(_P.id).where(_P.user_id == user.id, _P.kind == "mini"))).scalars().all())
     out = []
     for c in chats:
         r = ChatResponse.model_validate(c)
+        if c.project_id and c.project_id in mini_ids:
+            r.in_mini = True
         if c.user_id != user.id:
             r.mine = False
             r.owner_name = owners.get(c.user_id, "")

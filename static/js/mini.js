@@ -323,7 +323,7 @@
         let ok = false;
         try { ok = await M.controlStart(task); } catch (e) { logEl('<div class="say">' + esc(e.message || 'Mini can\'t control this device.') + '</div>', 'step bad'); return; }
         if (!ok) { logEl('<div class="say">' + (ANDROID ? 'Mini needs its Accessibility setting switched on to tap and type for you. Turn on <b>Zelpophai</b> there, then try again.' : 'Okay — Mini won\'t touch your PC.') + '</div>', 'step stopped'); return; }
-        run = { stopped: null, notes: [], allowAll: !$('askEach').checked, answer: '', plan: [], planDone: 0, taskId: '', taskEl, mark: null, retries: 0 };
+        run = { stopped: null, notes: [], allowAll: !$('askEach').checked, answer: '', plan: [], planDone: 0, taskId: '', taskEl, mark: null, retries: 0, progress: '', memory: [] };
         busy = true; setSending(true);
         const clip = useClip ? clipText : '';
         let apps = [];
@@ -346,7 +346,7 @@
                     // 26.7.26: a busy AI, a slow answer or a dropped connection gets retried (3 tries, waiting longer each
                     // time) instead of ending the whole task
                     const body = JSON.stringify({ task, screenshot: s.image, width: s.width, height: s.height, notes: run.notes.slice(-12), answer: run.answer, clipboard: clip,
-                                               step: stepNo, apps, platform: ANDROID ? 'android' : 'windows', elements: s.elements || [], plan: run.plan, task_id: run.taskId, caps: M.caps || [] });
+                                               step: stepNo, apps, platform: ANDROID ? 'android' : 'windows', elements: s.elements || [], plan: run.plan, task_id: run.taskId, caps: M.caps || [], progress: run.progress, memory: run.memory });
                     for (let tryNo = 1; ; tryNo++) {
                         let r = null, err = null;
                         try {
@@ -365,6 +365,9 @@
                 if (res.task_id) run.taskId = res.task_id;
                 if ('left' in res) setLeft(res.left);
                 if (res.plan && res.plan.length) run.plan = res.plan;
+                if (res.progress) run.progress = res.progress;   // 26.7.28: its memory of the whole task
+                (res.remember || []).forEach((m) => { if (!run.memory.includes(m)) run.memory.push(m); });
+                if (run.memory.length > 20) run.memory = run.memory.slice(-20);
                 if (typeof res.plan_done === 'number') run.planDone = Math.max(run.planDone, res.plan_done);
                 showPlan();
                 if (res.retry && run.retries < 3) {   // the server couldn't read this screen: look again
@@ -374,6 +377,7 @@
                 }
                 run.retries = 0;
                 const card = logEl(`<div class="n">Step ${stepNo}</div>` + (res.check && stepNo > 1 ? `<div class="chk">${esc(res.check)}</div>` : '') + `<div class="say">${esc(res.say || '')}</div>`, 'step');
+                if ((res.remember || []).length) { const m = document.createElement('div'); m.className = 'chk'; m.textContent = '📝 Noted for later: ' + res.remember.join(' · '); card.appendChild(m); }
                 if (res.question) {
                     const q = document.createElement('div'); q.className = 'say'; q.style.marginTop = '6px'; q.innerHTML = '❓ ' + esc(res.question); card.appendChild(q);
                     if (ANDROID && M.speak) M.speak(res.question);

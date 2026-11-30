@@ -130,7 +130,7 @@ async def _project(db, user, pid) -> Project:
 
 def _pjson(p, chats=None):
     return {"id": p.id, "name": p.name, "emoji": p.emoji or "📁", "color": p.color or "#6366f1",
-            "instructions": p.instructions or "", "chats": chats,
+            "instructions": p.instructions or "", "chats": chats, "kind": getattr(p, "kind", "") or "",
             "updated_at": p.updated_at.isoformat() if p.updated_at else ""}
 
 

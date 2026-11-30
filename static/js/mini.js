@@ -408,7 +408,16 @@
                     if (choice === 'skip') { li.classList.add('skip'); li.querySelector('.st').textContent = 'skipped'; results.push(ACT_LABEL(a) + ': skipped by the user'); continue; }
                     try {
                         if (!ANDROID && a.type === 'click') { li.querySelector('.st').textContent = 'aiming…'; a = await refineClick(a, s); }
-                        const ar = await M.act(a);
+                        // 26.7.29: long or multi-line text is pasted in one go (exact and instant) instead of typed key by key —
+                        // typing a list line by line took many slow steps and could drop letters
+                        let ar;
+                        if (!ANDROID && a.type === 'type' && M.copy && (a.text.includes('\n') || a.text.length > 24)) {
+                            let old = ''; try { old = (await M.clipboard()) || ''; } catch (e) {}
+                            await M.copy(a.text);
+                            ar = await M.act({ type: 'key', keys: 'ctrl+v', why: 'paste the text' });
+                            await new Promise((ok) => setTimeout(ok, 300));
+                            if (old) { try { await M.copy(old); } catch (e) {} }   // put back what you had copied
+                        } else ar = await M.act(a);
                         if (ar && ar.note) { const n = document.createElement('div'); n.className = 'chk'; n.textContent = ar.note; li.appendChild(n); }
                         if (a.type === 'click' || a.type === 'tap') { clicks++; run.mark = (a.x != null) ? { x: a.x, y: a.y, n: clicks } : null; }
                         li.classList.add('done'); li.querySelector('.st').textContent = a.refined ? 'done · aimed' : 'done';

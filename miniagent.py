@@ -352,7 +352,8 @@ Actions (coordinates are pixels in THIS screenshot; aim at the centre of the thi
 - {{"type":"click","x":120,"y":340,"button":"left","double":false,"why":"open the File menu","risky":false}}
 - {{"type":"move","x":..,"y":..,"why":".."}}
 - {{"type":"drag","x":..,"y":..,"x2":..,"y2":..,"why":".."}}
-- {{"type":"type","text":"hello","why":"..","risky":false}}   (types into the focused box)
+- {{"type":"type","text":"hello","why":"..","risky":false}}   (writes into the focused box. Long text and several lines go in ONE
+  type action with \\n between lines — it's pasted in instantly and exactly, so never type a list line by line with enter)
 - {{"type":"key","keys":"ctrl+s","why":"..","risky":false}}   (one key or a combo joined with +: ctrl alt shift win enter tab esc backspace delete space up down left right home end pageup pagedown f1-f12 and letters/digits)
 - {{"type":"scroll","x":..,"y":..,"amount":-5,"why":".."}}   (negative scrolls down, positive up; -10..10)
 - {{"type":"wait","ms":1000,"why":"page loading"}}   (max 3000)
@@ -361,6 +362,9 @@ Actions (coordinates are pixels in THIS screenshot; aim at the centre of the thi
 
 Rules:
 - Work step by step. After actions that change the screen, stop and wait for the next screenshot instead of guessing.
+- Be efficient: do everything you safely can in one turn (e.g. click into a box, write the whole text, press enter), and
+  don't re-check or re-do things that already look right. A simple job like "open Notepad and write a list" should take
+  about three turns: open it, write all of it at once, confirm.
 - Before acting, look at the new screenshot and check your previous step really worked. If a click missed (the red
   ring is beside the target, nothing changed, a menu didn't open), say so in "check" and try a different way —
   never repeat the exact same failed action more than once.
@@ -485,7 +489,7 @@ def _clean_actions(raw, w, h, caps=()) -> list:
             if t == "scroll":
                 act["amount"] = max(-10, min(10, int(a.get("amount", -3))))
             if t == "type":
-                act["text"] = str(a.get("text", ""))[:2000]
+                act["text"] = str(a.get("text", "")).replace("\r\n", "\n")[:8000]
                 if not act["text"]:
                     continue
             if t == "key":

@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.29 — 2026-12-01
+- Mini pastes long/multi-line text in one action (clipboard restored); prompt pushes fewer, fuller steps.
+
 ## 26.7.28 — 2026-12-01
 - Mini chains: running progress + saved notes, 15-step plans, up-front questions. Mini chats moved into a Mini Agent project. Compact tools row and taller chat list in the sidebar.
 

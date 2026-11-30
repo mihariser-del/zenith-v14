@@ -45,6 +45,12 @@
     setToken('');
     $('lockscreen').hidden = false; $('pin').value = ''; $('pin').disabled = false; $('pin-err').textContent = '';
     setTimeout(() => $('pin').focus(), 50);
+    // 26.7.19: type the PIN without clicking the box — any digit goes straight into it while the lock is up
+    if (!window.__zvPinKeys) { window.__zvPinKeys = true; document.addEventListener('keydown', (e) => {
+      const p = $('pin'), l = $('lockscreen'); if (!p || !l || l.hidden || p.disabled || document.activeElement === p) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^[0-9]$/.test(e.key) || e.key === 'Backspace' || e.key === 'Enter') { try { p.focus({ preventScroll: true }); } catch (err) { p.focus(); } }
+    }, true); }
     if (window.VaultCutscene) VaultCutscene.preload();     // warm the film while you type
     let busy = false;
     unlockWait = new Promise((resolve) => {

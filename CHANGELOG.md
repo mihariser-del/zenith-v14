@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.19 — 2026-11-30
+- Type anywhere to write in the message box; box auto-focused on desktop. Vault lock PIN accepts typing without clicking.
+
 ## 26.7.18 — 2026-11-29
 - Vault unlock without zoom: no star warp, no card scale-out, dashboard fades in (.35 s); PIN page redirects to /vault directly.
 

@@ -898,6 +898,25 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     })();
 
+    // 26.7.19: type anywhere — no need to click the message box first. A key typed while nothing else
+    // is being edited goes straight into it; on a computer the box is also ready as soon as the app opens.
+    (() => {
+        const box = $('user-input'); if (!box) return;
+        const editing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+        const shown = (el) => !!(el && el.offsetParent !== null && !el.disabled);
+        const overlayOpen = () => !!document.querySelector('.zp-modal:not([hidden]), .modal.open, .modal.show, [role="dialog"]:not([hidden]):not([aria-hidden="true"])');
+        const fine = window.matchMedia && window.matchMedia('(pointer: fine)').matches;   // not on phones (it would pop the keyboard up)
+        const ready = () => { if (fine && shown(box) && !editing(document.activeElement) && !overlayOpen()) { try { box.focus({ preventScroll: true }); } catch (e) {} } };
+        setTimeout(ready, 400); setTimeout(ready, 1500);
+        document.addEventListener('keydown', (e) => {
+            if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+            if (e.key.length !== 1) return;                       // letters, numbers, symbols, space — not arrows/Tab/Esc
+            if (editing(document.activeElement) || !shown(box) || overlayOpen()) return;
+            if (e.key === ' ' && document.activeElement && /^(BUTTON|A)$/.test(document.activeElement.tagName)) return;   // space still presses a focused button
+            try { box.focus({ preventScroll: true }); } catch (err) { box.focus(); }   // the key then lands in the box
+        }, true);
+    })();
+
     $('logout-btn').addEventListener('click', async () => {
         let ok;
         if (isGuest) {

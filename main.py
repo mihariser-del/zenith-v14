@@ -47,10 +47,14 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.18"
+VERSION = "26.7.19"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    {"version": "26.7.19", "date": "2026-11-30", "changes": [
+        "Just start typing — you no longer need to click the message box first. On a computer it's ready as soon as the app opens.",
+        "Vault lock screen: type your PIN straight away without clicking the box.",
+    ]},
     {"version": "26.7.18", "date": "2026-11-29", "changes": [
         "Vault unlock: no more zooming — after a correct PIN the dots turn green and the Vault opens with a quick fade.",
     ]},
@@ -253,6 +257,9 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    {"version": "26.7.19", "date": "2026-11-30", "changes": [
+        "Owner: app.js type-to-focus (printable keys focus #user-input unless something editable is focused or a dialog is open; autofocus on pointer:fine devices); vault2.js routes digits/Backspace/Enter to #pin while the lock is up.",
+    ]},
     {"version": "26.7.18", "date": "2026-11-29", "changes": [
         "Owner: removed VAFX.warp star rush, PIN card scale-out (va-unlocking / .leaving) and the dashboard zoom-in (zvEnter is now a .35 s fade); PIN page goes straight to /vault (no black arrival frame).",
     ]},

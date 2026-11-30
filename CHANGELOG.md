@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## 26.7.20 — 2026-11-30
+- Fixed `/api/changelog/all` and `/whats-new` 500s (changelog entries 26.7.14-26.7.19 were dicts, now strings).
+- System check: all routes for 4 roles, all main pages on desktop and phone, chat send — no other errors.
+
 ## 26.7.19 — 2026-11-30
 - Type anywhere to write in the message box; box auto-focused on desktop. Vault lock PIN accepts typing without clicking.
 

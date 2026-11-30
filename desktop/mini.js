@@ -280,6 +280,111 @@ async function launchApp(name) {
     return hit.name;
 }
 
+/* ───────────────────── windows: bring to front, find programs (1.7) ── */
+// Small PowerShell helpers. The app name / search words travel in environment variables, never inside the
+// script text, so nothing in them can run as a command.
+function ps(script, env, timeout) {
+    return new Promise((resolve) => {
+        execFile('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; ' + script],
+            { windowsHide: true, timeout: timeout || 20000, maxBuffer: 8 * 1024 * 1024, env: Object.assign({}, process.env, env || {}) },
+            (err, out) => resolve(String(out || '').trim()));
+    });
+}
+const FOCUS_PS = `
+Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+public class ZPW {
+ [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+ [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+ [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+}
+"@
+$name = ($env:ZP_NAME + '').ToLower()
+$norm = { param($x) (($x + '').ToLower() -replace '[^a-z0-9]', '') }
+$words = @($name -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 2 })
+if ($words.Count -eq 0) { $words = @(& $norm $name) }
+$since = [long]$env:ZP_SINCE
+$skip = '^(powershell|pwsh|conhost|explorer|ApplicationFrameHost|SearchHost|SearchApp|ShellExperienceHost|StartMenuExperienceHost|TextInputHost|Zelpophai AI|electron)$'
+$procs = @(Get-Process | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.Id -ne $PID -and $_.ProcessName -notmatch $skip })
+$score = { param($p) $t = & $norm ($p.MainWindowTitle + ' ' + $p.ProcessName); $n = 0; foreach ($w in $words) { if ($t.Contains((& $norm $w))) { $n++ } }; $n }
+$hit = $null
+$need = [Math]::Max(1, [Math]::Ceiling($words.Count / 2))
+$fresh = @()
+if ($since -gt 0) {
+  $t0 = [DateTimeOffset]::FromUnixTimeMilliseconds($since).LocalDateTime
+  $fresh = @($procs | Where-Object { try { $_.StartTime -ge $t0 } catch { $false } } | Sort-Object { try { $_.StartTime } catch { [DateTime]::MinValue } } -Descending)
+}
+# 1) a window that just opened and matches the name, 2) any window matching the name best, 3) any window that just opened
+$a = @($fresh | Where-Object { (& $score $_) -ge 1 })
+if ($a.Count -gt 0) { $hit = $a[0] }
+if (-not $hit) { $b = @($procs | Where-Object { (& $score $_) -ge $need } | Sort-Object { & $score $_ } -Descending); if ($b.Count -gt 0) { $hit = $b[0] } }
+if (-not $hit -and $fresh.Count -gt 0) { $hit = $fresh[0] }
+if ($hit) {
+  $h = $hit.MainWindowHandle
+  if ([ZPW]::IsIconic($h)) { [void][ZPW]::ShowWindow($h, 9) } else { [void][ZPW]::ShowWindow($h, 5) }
+  [ZPW]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [ZPW]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+  [void][ZPW]::SetForegroundWindow($h); [void][ZPW]::BringWindowToTop($h)
+  @{ title = $hit.MainWindowTitle; proc = $hit.ProcessName } | ConvertTo-Json -Compress
+}`;
+async function focusWindow(name, since) {
+    if (process.platform !== 'win32') return null;
+    const out = await ps(FOCUS_PS, { ZP_NAME: String(name || '').slice(0, 120), ZP_SINCE: String(since || 0) }, 15000);
+    try { return out ? JSON.parse(out.split(/\r?\n/).pop()) : null; } catch (e) { return null; }
+}
+// keep checking for the new window for a while (games and launchers can be slow), then bring it forward
+async function waitAndFocus(name, since, maxMs) {
+    const end = Date.now() + (maxMs || 15000);
+    await sleep(1500);
+    while (Date.now() < end) {
+        if (!control) return null;
+        const w = await focusWindow(name, since);
+        if (w) { await sleep(600); return w; }
+        await sleep(1500);
+    }
+    return null;
+}
+// Look for a program (.exe) or shortcut by name in the places people keep them, on every drive.
+const FIND_PS = `
+$name = ($env:ZP_NAME + '').ToLower()
+$norm = { param($x) (($x + '').ToLower() -replace '[^a-z0-9]', '') }
+$words = @($name -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 2 } | ForEach-Object { & $norm $_ })
+if ($words.Count -eq 0) { return }
+$roots = New-Object System.Collections.Generic.List[string]
+foreach ($p in @("$env:USERPROFILE\\Desktop", "$env:USERPROFILE\\OneDrive\\Desktop", "$env:PUBLIC\\Desktop", "$env:USERPROFILE\\Downloads", "$env:USERPROFILE\\Documents", "$env:USERPROFILE\\OneDrive\\Documents", "$env:LOCALAPPDATA\\Programs", "$env:ProgramFiles", "\${env:ProgramFiles(x86)}")) { if ($p -and (Test-Path -LiteralPath $p)) { $roots.Add($p) } }
+foreach ($d in Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue) {
+  $r = $d.Root; if (-not $r -or -not (Test-Path -LiteralPath $r)) { continue }
+  foreach ($sub in 'Games', 'Game', 'XboxGames', 'SteamLibrary\\steamapps\\common', 'Program Files\\Steam\\steamapps\\common', 'Program Files (x86)\\Steam\\steamapps\\common', 'Epic Games', 'Program Files\\Epic Games', 'Riot Games', 'GOG Games') {
+    $p = Join-Path $r $sub; if (Test-Path -LiteralPath $p) { $roots.Add($p) } }
+  if ($r -ne ($env:SystemDrive + '\\')) { $roots.Add($r) }
+}
+$bad = '^(unins|setup|install|crash|report|update|updater|helper|redist|vc_redist|dxsetup|dotnet|uninstall|cleanup|eac|easyanticheat|be_|battleye)'
+$seen = @{}; $hits = New-Object System.Collections.Generic.List[object]
+$stop = (Get-Date).AddSeconds(25)
+foreach ($root in ($roots | Select-Object -Unique)) {
+  if ((Get-Date) -gt $stop) { break }
+  $depth = if ($root -match '^[A-Za-z]:\\\\?$' -or $root -like '*Program Files*') { 3 } else { 4 }
+  Get-ChildItem -LiteralPath $root -Recurse -Depth $depth -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Extension -in '.exe', '.lnk', '.url' } | ForEach-Object {
+      $b = & $norm $_.BaseName; $dir = & $norm $_.Directory.Name; $pdir = & $norm $_.Directory.Parent.Name
+      $all = $b + ' ' + $dir + ' ' + $pdir
+      $ok = $true; foreach ($w in $words) { if (-not $all.Contains($w)) { $ok = $false; break } }
+      if ($ok -and $_.BaseName.ToLower() -notmatch $bad -and -not $seen.ContainsKey($_.FullName.ToLower())) {
+        $seen[$_.FullName.ToLower()] = 1
+        $s = 0; foreach ($w in $words) { if ($b.Contains($w)) { $s += 2 } }
+        if ($_.Extension -eq '.exe') { $s += 1 }
+        $hits.Add([pscustomobject]@{ path = $_.FullName; mb = [Math]::Round($_.Length / 1MB, 1); s = $s })
+      }
+    }
+}
+$hits | Sort-Object -Property @{ Expression = 's'; Descending = $true }, @{ Expression = 'mb'; Descending = $true } | Select-Object -First 8 -Property path, mb | ConvertTo-Json -Compress`;
+async function findFiles(name) {
+    if (process.platform !== 'win32' || !String(name).trim()) return [];
+    const out = await ps(FIND_PS, { ZP_NAME: String(name) }, 40000);
+    try { const j = JSON.parse(out || '[]'); return (Array.isArray(j) ? j : [j]).filter((f) => f && f.path).map((f) => ({ path: String(f.path), mb: f.mb })); } catch (e) { return []; }
+}
+
 /* ─────────────────────────────── control ── */
 function stopControl() {
     if (!control) return;
@@ -293,6 +398,7 @@ function stopControl() {
 }
 
 async function runAction(a) {
+    if (control && !control.found) control.found = new Set();
     if (!control) throw new Error('Stopped');
     if (++control.actions > MAX_ACTIONS) throw new Error('Too many actions for one task');
     if (!a || typeof a !== 'object') throw new Error('Bad action');
@@ -304,7 +410,35 @@ async function runAction(a) {
         return toScreen(x, y);
     };
     if (t === 'wait') { await sleep(Math.max(100, Math.min(3000, num(a.ms || 800)))); return; }
-    if (t === 'launch') { await launchApp(String(a.app || '').slice(0, 120)); await sleep(2500); return; }
+    if (t === 'launch') {
+        // 1.7: wait for its window and bring it to the front (it often opens behind Chrome or another app)
+        const since = Date.now() - 1500, name = await launchApp(String(a.app || '').slice(0, 120));
+        const w = await waitAndFocus(name, since, 20000);
+        return { note: w ? `its window "${w.title || w.proc}" is now in front` : 'no window appeared yet (it may still be loading — wait and look again)' };
+    }
+    if (t === 'focus') {
+        const w = await focusWindow(String(a.app || '').slice(0, 120), 0);
+        if (!w) throw new Error(`no open window matching "${a.app}"`);
+        await sleep(400);
+        return { note: `"${w.title || w.proc}" is now in front` };
+    }
+    if (t === 'find_file') {
+        const found = await findFiles(String(a.name || a.app || '').slice(0, 80));
+        found.forEach((f) => control.found.add(f.path.toLowerCase()));
+        if (!found.length) return { note: 'nothing found with that name in the usual folders (Desktop, Downloads, Documents, Program Files, game folders on every drive)' };
+        return { note: 'found: ' + found.map((f) => `${f.path} (${f.mb} MB)`).join(' | ') };
+    }
+    if (t === 'run_file') {
+        const fp = String(a.path || '');
+        if (!control.found.has(fp.toLowerCase())) throw new Error('run_file only runs a file that find_file found in this task');
+        const since = Date.now() - 1500;
+        if (/\.exe$/i.test(fp)) {
+            const p = spawn(fp, [], { cwd: path.dirname(fp), detached: true, stdio: 'ignore', windowsHide: false });
+            p.on('error', () => {}); p.unref();
+        } else { const err = await shell.openPath(fp); if (err) throw new Error(err); }
+        const w = await waitAndFocus(path.basename(fp).replace(/\.(exe|lnk|url)$/i, ''), since, 25000);
+        return { note: w ? `it opened and "${w.title || w.proc}" is now in front` : 'started — no window yet (games can take a while; wait and look again)' };
+    }
     if (t === 'open') {
         const url = String(a.url || '');
         if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error('Only web addresses can be opened');
@@ -389,7 +523,7 @@ function setup(o) {
         try { globalShortcut.register('Escape', () => stopControl()); } catch (err) {}
         return true;
     }));
-    ipcMain.handle('mini-act', guard(async (e, a) => { await runAction(a); return { ok: true }; }));
+    ipcMain.handle('mini-act', guard(async (e, a) => { const r = await runAction(a); return Object.assign({ ok: true }, r || {}); }));
     ipcMain.handle('mini-control-end', guard(async () => { stopControl(); return true; }));
     ipcMain.handle('mini-show', guard(async () => { if (panel && !panel.isVisible()) panel.showInactive(); return true; }));
     ipcMain.handle('mini-hide', guard(async () => { if (panel) panel.hide(); return true; }));

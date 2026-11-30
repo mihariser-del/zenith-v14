@@ -48,7 +48,23 @@ ROUTE_MODEL = os.getenv("MINI_AGENT_ROUTE_MODEL", "openai/gpt-6-luna")
 MAX_IMAGE_B64 = 6_000_000      # ~4.5 MB jpeg
 MAX_AUDIO_B64 = 8_000_000      # ~60 s of 16 kHz mono wav
 IMG_RE = re.compile(r"^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$")
-ACTION_TYPES = {"click", "move", "drag", "type", "key", "scroll", "wait", "open", "launch"}
+ACTION_TYPES = {"click", "move", "drag", "type", "key", "scroll", "wait", "open", "launch", "focus", "find_file", "run_file"}
+NEW_ACTIONS = {"focus", "find_file", "run_file"}      # only sent to desktop apps that understand them (1.7+)
+DO_EXTRA = """
+More actions (this PC's Zelpophai app supports them):
+- {"type":"focus","app":"Roblox","why":"bring its window in front"}   (brings an already-open window to the front, by app or window name —
+  use it whenever the app you need is open but hidden behind other windows; "launch" already does this for apps it opens)
+- {"type":"find_file","name":"Forza Horizon","why":"look for the game's program"}   (searches Desktop, Downloads, Documents,
+  Program Files and game folders on every drive for a program/shortcut with that name and tells you the paths it found)
+- {"type":"run_file","path":"D:\\Games\\Forza Horizon 5\\ForzaHorizon5.exe","why":"start the game"}   (runs a file that
+  find_file found in this task — copy the path exactly; it waits for the window and brings it to the front)
+To open a program that isn't in INSTALLED APPS (e.g. a game that's just an .exe in a folder): find_file, then run_file with the
+best match (prefer the game's own .exe or shortcut over launchers, uninstallers or setup files).
+"""
+DO_EXTRA_OLD = """
+If an app you opened isn't visible (it opened behind other windows), click it on the taskbar or use alt+tab. For a program that's
+only an .exe in a folder, open File Explorer (win+e), go to that folder and double-click it.
+"""
 ANDROID_ACTIONS = {"tap", "long_press", "type", "scroll", "back", "home", "recents", "notifications", "launch", "open", "wait"}
 RISKY_APP = re.compile(r"\b(uninstall|remove|reset|format|recovery|regedit|registry|command prompt|powershell|terminal|cmd)\b", re.I)
 KEY_RE = re.compile(r"^[a-z0-9+\-]{1,40}$")
@@ -415,9 +431,10 @@ class StepIn(BaseModel):
     elements: list = []     # Android: [{id, kind, text, x, y, w, h}] from the accessibility tree
     plan: list = []         # the plan so far, so it isn't re-made every step
     task_id: str = ""       # from step 1's reply
+    caps: list = []         # extra actions this desktop app understands (1.7+: focus, find_file, run_file)
 
 
-def _clean_actions(raw, w, h) -> list:
+def _clean_actions(raw, w, h, caps=()) -> list:
     out = []
     if not isinstance(raw, list):
         return out
@@ -426,10 +443,22 @@ def _clean_actions(raw, w, h) -> list:
         if not isinstance(a, dict):
             continue
         t = str(a.get("type", "")).lower()
-        if t not in ACTION_TYPES:
+        if t not in ACTION_TYPES or (t in NEW_ACTIONS and t not in caps):
             continue
         act = {"type": t, "why": str(a.get("why", ""))[:160], "risky": bool(a.get("risky", False))}
         try:
+            if t == "focus":
+                act["app"] = re.sub(r"\s+", " ", str(a.get("app", ""))).strip()[:120]
+                if not act["app"]:
+                    continue
+            if t == "find_file":
+                act["name"] = re.sub(r"[^\w .+-]", " ", str(a.get("name", "") or a.get("app", ""))).strip()[:80]
+                if len(act["name"]) < 2:
+                    continue
+            if t == "run_file":
+                act["path"] = str(a.get("path", "")).strip()[:400]
+                if not re.match(r"^[A-Za-z]:\\[^<>\"|?*\n]+\.(exe|lnk|url)$", act["path"], re.I):
+                    continue
             if t in ("click", "move", "scroll", "drag"):
                 act["x"], act["y"] = clamp(a["x"], w), clamp(a["y"], h)
             if t == "click":
@@ -639,7 +668,11 @@ async def step(req: StepIn, request: Request, db: AsyncSession = Depends(get_db)
     model = DO_MODEL_FREE if tier == "free" else DO_MODEL
     android = req.platform == "android"
 
-    messages = [{"role": "system", "content": (DO_SYSTEM_ANDROID if android else DO_SYSTEM).format(w=w, h=h)}]
+    caps = {str(c) for c in (req.caps or [])} & NEW_ACTIONS
+    sysmsg = (DO_SYSTEM_ANDROID if android else DO_SYSTEM).format(w=w, h=h)
+    if not android:
+        sysmsg += DO_EXTRA if caps >= NEW_ACTIONS else DO_EXTRA_OLD
+    messages = [{"role": "system", "content": sysmsg}]
     intro = f"MY TASK: {task}"
     clip = (req.clipboard or "").strip()
     if clip:
@@ -698,7 +731,7 @@ async def step(req: StepIn, request: Request, db: AsyncSession = Depends(get_db)
                 "question": "I couldn't work out what to do here. Can you tell me what to click next, or put the right window in front and say \"go\"?",
                 **({"left": left} if left is not None else {})}
     tk["fails"] = 0
-    actions = _clean_android(out.get("actions"), w, h, ids) if android else _clean_actions(out.get("actions"), w, h)
+    actions = _clean_android(out.get("actions"), w, h, ids) if android else _clean_actions(out.get("actions"), w, h, caps)
     question = out.get("question")
     new_plan = [str(x)[:120] for x in (out.get("plan") or []) if str(x).strip()][:7] if isinstance(out.get("plan"), list) else []
     try:

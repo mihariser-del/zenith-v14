@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.27 — 2026-12-01
+- Mini: launched apps brought to the front; new focus / find_file / run_file actions (desktop 1.7.0).
+
 ## 26.7.26 — 2026-12-01
 - Mini error handling: corrective retries, backup model, tolerant JSON parsing, self-recovery playbook, client retries with backoff; asks the user only as a last resort.
 

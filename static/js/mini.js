@@ -204,6 +204,9 @@
             case 'wait': return 'Wait a moment' + (a.why ? ' — ' + a.why : '');
             case 'open': return 'Open ' + a.url;
             case 'launch': return 'Open the app “' + a.app + '”' + (a.why ? ' — ' + a.why : '');
+            case 'focus': return 'Bring “' + a.app + '” to the front';
+            case 'find_file': return 'Look for “' + a.name + '” on this PC';
+            case 'run_file': return 'Start ' + String(a.path || '').split('\\').pop();
             case 'tap': return 'Tap' + (a.why ? ' — ' + a.why : '');
             case 'long_press': return 'Press and hold' + (a.why ? ' — ' + a.why : '');
             case 'back': return 'Go back';
@@ -343,7 +346,7 @@
                     // 26.7.26: a busy AI, a slow answer or a dropped connection gets retried (3 tries, waiting longer each
                     // time) instead of ending the whole task
                     const body = JSON.stringify({ task, screenshot: s.image, width: s.width, height: s.height, notes: run.notes.slice(-12), answer: run.answer, clipboard: clip,
-                                               step: stepNo, apps, platform: ANDROID ? 'android' : 'windows', elements: s.elements || [], plan: run.plan, task_id: run.taskId });
+                                               step: stepNo, apps, platform: ANDROID ? 'android' : 'windows', elements: s.elements || [], plan: run.plan, task_id: run.taskId, caps: M.caps || [] });
                     for (let tryNo = 1; ; tryNo++) {
                         let r = null, err = null;
                         try {
@@ -401,10 +404,11 @@
                     if (choice === 'skip') { li.classList.add('skip'); li.querySelector('.st').textContent = 'skipped'; results.push(ACT_LABEL(a) + ': skipped by the user'); continue; }
                     try {
                         if (!ANDROID && a.type === 'click') { li.querySelector('.st').textContent = 'aiming…'; a = await refineClick(a, s); }
-                        await M.act(a);
+                        const ar = await M.act(a);
+                        if (ar && ar.note) { const n = document.createElement('div'); n.className = 'chk'; n.textContent = ar.note; li.appendChild(n); }
                         if (a.type === 'click' || a.type === 'tap') { clicks++; run.mark = (a.x != null) ? { x: a.x, y: a.y, n: clicks } : null; }
                         li.classList.add('done'); li.querySelector('.st').textContent = a.refined ? 'done · aimed' : 'done';
-                        results.push(ACT_LABEL(a) + ': done' + (a.x != null ? ` at (${a.x},${a.y})` : ''));
+                        results.push(ACT_LABEL(a) + ': done' + (a.x != null ? ` at (${a.x},${a.y})` : '') + (ar && ar.note ? ' — ' + ar.note : ''));
                     } catch (e) {
                         const msg = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
                         li.classList.add('fail'); li.querySelector('.st').textContent = 'failed';

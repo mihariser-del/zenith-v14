@@ -10,6 +10,8 @@ ipcRenderer.on('mini-stop', () => stopFns.forEach(fn => { try { fn(); } catch (e
 
 contextBridge.exposeInMainWorld('zelpophaiMini', {
     platform: process.platform === 'win32' ? 'windows' : process.platform,
+    // 1.7: extra Do-mode actions this version understands
+    caps: ['focus', 'find_file', 'run_file'],
     info: () => ipcRenderer.invoke('zp-info'),
     // the screenshot taken the moment the shortcut was pressed
     lastCapture: () => ipcRenderer.invoke('mini-last-capture'),

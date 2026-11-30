@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.22 — 2026-11-30
+- Wrapped rebuilt: guess game, rank ring, calendar heatmap, 24-hour clock, AI year-in-one-word / themes / awards / song / next-year wish (cached per user), sound, new visuals and share image.
+
 ## 26.7.21 — 2026-11-30
 - New: Your year with Zelpophai (Wrapped) — `/api/wrapped` + `static/js/wrapped.js` story cards, save/share summary picture, account menu item, `/wrapped` command, end-of-year invite card.
 

@@ -1,8 +1,11 @@
 """Your year with Zelpophai (26.7.21): a personal year-in-review, like a "Wrapped".
 
 GET /api/wrapped?year=2026&tz=-60   →  your numbers for that year, worked out from your own chats.
-Only you can see yours; guests don't have one (their chats aren't kept). Nothing is stored.
+Only you can see yours; guests don't have one (their chats aren't kept). Only the AI-written summary
+(your year in one word, themes, awards…) is kept, so it isn't written again every time you open it.
 """
+import json
+import os
 import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -12,7 +15,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth import get_current_user_from_cookie
-from database import AiUsage, Chat, Memory, Message, StudyDay, VideoJob, get_db
+from database import AiUsage, Chat, Memory, Message, StudyDay, User, UserData, VideoJob, get_db
 
 router = APIRouter(prefix="/api/wrapped", tags=["wrapped"])
 
@@ -73,6 +76,8 @@ async def my_year(request: Request, year: int | None = None, tz: int = 0, db: As
     days, hours, weekdays, per_chat, titles = Counter(), Counter(), Counter(), Counter(), {}
     words = 0
     first = None
+    questions = night = 0
+    longest = 0
     for created, content, chat_id, title in rows:
         t = _utc(created) + off
         days[t.date()] += 1
@@ -80,7 +85,13 @@ async def my_year(request: Request, year: int | None = None, tz: int = 0, db: As
         weekdays[t.weekday()] += 1
         per_chat[chat_id] += 1
         titles[chat_id] = title or ""
-        words += len((content or "").split())
+        nw = len((content or "").split())
+        words += nw
+        longest = max(longest, nw)
+        if "?" in (content or ""):
+            questions += 1
+        if t.hour < 5:
+            night += 1
         if first is None or t < first[0]:
             first = (t, title or "", (content or "").strip())
     total = len(rows)
@@ -129,10 +140,25 @@ async def my_year(request: Request, year: int | None = None, tz: int = 0, db: As
         AiUsage.feature.in_(list(_FEATURES))).group_by(AiUsage.feature))).all())
     features = sorted(({"name": _FEATURES[k], "uses": int(v)} for k, v in feats.items() if v), key=lambda x: -x["uses"])[:4]
 
+    # where you rank among everyone who chatted this year (by messages sent)
+    top_pct = None
+    if total:
+        counts = (await db.execute(
+            select(func.count()).select_from(Message).join(Chat, Chat.id == Message.chat_id).join(User, User.id == Chat.user_id)
+            .where(Message.role == "user", Message.created_at >= start, Message.created_at < end, ~User.username.like("guest\\_%", escape="\\"))
+            .group_by(Chat.user_id))).scalars().all()
+        if len(counts) >= 5:
+            above = sum(1 for c in counts if c > total)
+            top_pct = max(1, min(100, int(round((above + 1) / len(counts) * 100))))
+
     busiest = max(days.items(), key=lambda kv: kv[1]) if days else None
     peak_hour = max(hours, key=hours.get) if hours else None
     fav_day = _DAYS[max(weekdays, key=weekdays.get)] if weekdays else None
     pname, pline = _persona(hours, total)
+    ranked_titles = [titles[c] for c, _ in per_chat.most_common(120) if titles.get(c)]
+    story = await _story(db, user, year, total, ranked_titles, {
+        "messages": total, "active_days": len(days), "streak": best, "persona": pname, "pictures": len(pic_urls),
+        "peak_hour": peak_hour, "favourite_day": fav_day, "questions": questions, "night_messages": night}) if total else None
     joined = _utc(getattr(user, "created_at", None))
     return {
         "year": year,
@@ -149,6 +175,8 @@ async def my_year(request: Request, year: int | None = None, tz: int = 0, db: As
         "favourite_day": fav_day,
         "hours": [hours.get(h, 0) for h in range(24)],
         "months": [sum(n for d, n in days.items() if d.month == m) for m in range(1, 13)],
+        "daily": [days.get(datetime(year, 1, 1).date() + timedelta(days=i), 0)
+                  for i in range((datetime(year + 1, 1, 1) - datetime(year, 1, 1)).days)],
         "topics": top_topics,
         "top_chats": top_chats,
         "first": {"date": first[0].date().isoformat(), "title": first[1], "text": first[2][:140]} if first else None,
@@ -159,4 +187,81 @@ async def my_year(request: Request, year: int | None = None, tz: int = 0, db: As
         "memories": int(memories),
         "features": features,
         "persona": {"name": pname, "line": pline},
+        "questions": questions,
+        "night_messages": night,
+        "longest": longest,
+        "top_pct": top_pct,
+        "story": story or _fallback_story(top_topics, pname),
     }
+
+
+# ── the AI-written part: your year in one word, themes, awards, a song title and a wish for next year ──
+_STORY_PROMPT = """You write a playful, warm "year in review" for one person who uses an AI assistant called Zelpophai.
+You get the titles of their chats this year (most-used first) and a few numbers. Find the real patterns in what they did.
+Reply with ONLY this JSON (no markdown):
+{"word": "one word that sums up their year",
+ "headline": "one short fun sentence about their year (max 14 words)",
+ "themes": [{"emoji": "one emoji", "name": "2-3 word theme", "line": "short playful line, max 10 words"}],
+ "awards": [{"emoji": "one emoji", "title": "a funny award name, max 6 words", "why": "why they won it, max 14 words"}],
+ "song": "a made-up song title for their year, max 6 words",
+ "next": "a kind, specific wish or prediction for their next year, max 18 words"}
+Rules: 3-4 themes and exactly 3 awards, based on the chat titles. Be specific (mention real subjects from the titles), positive and never rude.
+Never mention anything sensitive (health, money troubles, relationships, religion, politics) even if a title hints at it — pick other themes.
+Use simple English a child could read."""
+
+
+def _fallback_story(topics, persona):
+    t = topics[:3] or ["Curiosity"]
+    return {"word": "Curious", "headline": "A year of questions, ideas and things learned.",
+            "themes": [{"emoji": e, "name": n, "line": ""} for e, n in zip(["✨", "💡", "🚀"], t)],
+            "awards": [], "song": "", "next": "More big questions and even better answers.", "ai": False}
+
+
+async def _story(db, user, year, total, titles, stats):
+    """Ask a small model once, then keep the answer (it's refreshed when you've chatted a lot more)."""
+    key = f"wrapped{year}"
+    row = (await db.execute(select(UserData).where(UserData.user_id == user.id, UserData.key == key))).scalar_one_or_none()
+    cached = {}
+    if row:
+        try:
+            cached = json.loads(row.value or "{}")
+        except Exception:
+            cached = {}
+    if cached.get("ai") and cached.get("n") and total <= cached["n"] * 1.15 + 5:
+        return cached["ai"]
+    if not titles:
+        return None
+    from router_ai import _post, _json, LIGHT_MODEL
+    import ai_meter
+    model = os.getenv("WRAPPED_MODEL", LIGHT_MODEL)
+    prompt = "Chat titles:\n" + "\n".join("- " + t[:80] for t in titles) + "\n\nNumbers: " + json.dumps(stats)
+    out = await _post({"model": model, "messages": [{"role": "system", "content": _STORY_PROMPT}, {"role": "user", "content": prompt[:9000]}],
+                       "max_tokens": 700, "temperature": 0.8, "response_format": {"type": "json_object"}}, timeout=30)
+    text = ""
+    try:
+        text = out["choices"][0]["message"]["content"] if out else ""
+    except Exception:
+        text = ""
+    ai_meter.record("wrapped", model, user.id, prompt, text, ok=bool(text))
+    d = _json(text)
+    clean = lambda v, n: re.sub(r"\s+", " ", str(v or "")).strip()[:n]
+    story = {
+        "word": clean(d.get("word"), 24).split(" ")[0].strip(".,!") if d.get("word") else "",
+        "headline": clean(d.get("headline"), 140),
+        "themes": [{"emoji": clean(x.get("emoji"), 8), "name": clean(x.get("name"), 32), "line": clean(x.get("line"), 90)}
+                   for x in (d.get("themes") or []) if isinstance(x, dict) and x.get("name")][:4],
+        "awards": [{"emoji": clean(x.get("emoji"), 8), "title": clean(x.get("title"), 60), "why": clean(x.get("why"), 120)}
+                   for x in (d.get("awards") or []) if isinstance(x, dict) and x.get("title")][:3],
+        "song": clean(d.get("song"), 60),
+        "next": clean(d.get("next"), 160),
+        "ai": True,
+    }
+    if not story["word"] or not story["themes"]:
+        return None
+    val = json.dumps({"n": total, "at": datetime.now(timezone.utc).isoformat(), "ai": story})
+    if row:
+        row.value, row.updated_at = val, datetime.now(timezone.utc)
+    else:
+        db.add(UserData(user_id=user.id, key=key, value=val))
+    await db.commit()
+    return story

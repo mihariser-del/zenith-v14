@@ -1011,6 +1011,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (window.ZPFeedback) window.ZPFeedback.init({ user, isStaff: !!(isAdmin || isOwner), isGuest });
         // --- Email (every account needs a real one) + Personality row in Settings ---
         if (window.ZPAccount) window.ZPAccount.init({ user, isGuest });
+        if (window.ZPWrapped && !isGuest) window.ZPWrapped.invite(user);   // 26.7.21: end-of-year Wrapped card
     };
     // The two setup questions come first on a brand-new account: they decide the
     // look and tone, so everything after them is already tailored. On every other

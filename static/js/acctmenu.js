@@ -16,6 +16,7 @@
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
     kbd: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+    party: '<path d="M4 20l5-14 9 9z"/><path d="M14 4l1 2M19 5l-2 1M20 10l-2-.5M11 3.5l.5 1.500"/>',
     news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>',
   };
   Object.keys(IC).forEach((k) => { IC[k] = IC[k].replace(/(\d)?\.(\d)00\b/g, '$1.$2'); });
@@ -47,6 +48,7 @@
         ${guest ? '' : item('persona', 'spark', 'Personality')}
         ${guest ? '' : item('memory', 'brain', 'Memory')}
         ${guest || P === 'Owner' ? '' : item('plans', 'star', P === 'Free' || P === 'Friend' ? 'See plans' : 'My plan')}
+        ${guest ? '' : item('wrapped', 'party', 'Your ' + (new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear()) + ' Wrapped')}
         ${guest ? '' : item('invite', 'gift', 'Invite friends')}
         ${item('feedback', 'chat', 'Send feedback')}
         ${item('news', 'news', 'What\'s new')}
@@ -74,7 +76,7 @@
         persona: () => window.ZPPersona && window.ZPPersona.open(), memory: () => { if (typeof Memory !== 'undefined') Memory.open(); },
         plans: () => { if (typeof Billing !== 'undefined' && Billing.showUpgrade) Billing.showUpgrade('Plans'); },
         invite: () => window.ZPInvite && window.ZPInvite.open(), feedback: () => window.ZPFeedback && window.ZPFeedback.open(),
-        news: () => window.open('/whats-new', '_blank', 'noopener'), keys: () => Settings.open('chat'), vault: () => { location.href = '/vault'; },
+        news: () => window.open('/whats-new', '_blank', 'noopener'), wrapped: () => window.ZPWrapped && window.ZPWrapped.open(new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : null), keys: () => Settings.open('chat'), vault: () => { location.href = '/vault'; },
         logout: () => document.getElementById('logout-btn').click(),
         outall: async () => { if (!(await showConfirm('Sign out your other devices?', 'Phones, tablets and other browsers will need to log in again. You stay signed in here.', false))) return; try { await api('/api/auth/logout-all', { method: 'POST' }); showToast('Other devices signed out', 'success'); } catch (err) { showToast(err.message, 'error'); } },
       };

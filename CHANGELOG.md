@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.7.21 — 2026-11-30
+- New: Your year with Zelpophai (Wrapped) — `/api/wrapped` + `static/js/wrapped.js` story cards, save/share summary picture, account menu item, `/wrapped` command, end-of-year invite card.
+
 ## 26.7.20 — 2026-11-30
 - Fixed `/api/changelog/all` and `/whats-new` 500s (changelog entries 26.7.14-26.7.19 were dicts, now strings).
 - System check: all routes for 4 roles, all main pages on desktop and phone, chat send — no other errors.

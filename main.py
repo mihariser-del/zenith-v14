@@ -47,10 +47,11 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.20"
+VERSION = "26.7.21"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    "26.7.21 New: Your year with Zelpophai (Wrapped) — a set of colourful story cards with how many messages you sent, the days you showed up and your longest streak, your busiest month and hour, your chat personality (Night Owl, Early Bird…), your top topics and biggest chats, your very first message, the pictures you made and your favourite features. The last card can be saved as a picture or shared. Open it from your account menu, type /wrapped, or tap the card that appears at the end of the year.",
     "26.7.20 Fixed: the \"What's new\" list could fail to load after the last few updates. Full system check: every page and feature tested for the Owner, signed-in users, guests and visitors — no other errors found.",
     "26.7.19 Just start typing — you no longer need to click the message box first. On a computer it's ready as soon as the app opens. Vault lock screen: type your PIN straight away without clicking the box.",
     "26.7.18 Vault unlock: no more zooming — after a correct PIN the dots turn green and the Vault opens with a quick fade.",
@@ -242,6 +243,7 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    "26.7.21 Owner: wrapped.py GET /api/wrapped?year&tz (own data only, guests 403; messages by you incl. shared chats, local-time days/hours via tz offset, streak, topics from chat-title word counts, generated images from ![Generated image]() messages, VideoJob/StudyDay/Memory/AiUsage counts, persona from hour mix; nothing stored). static/js/wrapped.js story overlay (auto-advance 6.5 s, tap/arrow/hold, confetti, 1080×1350 canvas summary save/share), account-menu item, /wrapped command, one-time invite card 28 Nov–15 Jan.",
     "26.7.20 Owner: system check — 1,540 API calls over 321 routes as owner/free user/guest/logged-out (only the expected 503 from the unconfigured local billing webhook), 9 pages × 4 roles × desktop/phone with no JS or server errors, chat send verified for user and guest, pyflakes clean. Fixed /api/changelog/all and /whats-new 500s: 26.7.14-26.7.19 entries had been added as dicts instead of strings (now strings).",
     "26.7.19 Owner: app.js type-to-focus (printable keys focus #user-input unless something editable is focused or a dialog is open; autofocus on pointer:fine devices); vault2.js routes digits/Backspace/Enter to #pin while the lock is up.",
     "26.7.18 Owner: removed VAFX.warp star rush, PIN card scale-out (va-unlocking / .leaving) and the dashboard zoom-in (zvEnter is now a .35 s fade); PIN page goes straight to /vault (no black arrival frame).",
@@ -437,6 +439,8 @@ app = FastAPI(title="Zelpophai AI", version=VERSION, lifespan=lifespan,
               openapi_url="/openapi.json" if _API_DOCS else None)
 
 app.include_router(auth_router)
+from wrapped import router as wrapped_router
+app.include_router(wrapped_router)   # 26.7.21: your year with Zelpophai
 from groupchats import router as groupchats_router
 from workspace import router as workspace_router
 from study import router as study_router

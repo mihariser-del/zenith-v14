@@ -34,6 +34,7 @@
     { n: 'search', a: 'words to find', g: 'Zelpophai', i: 'search', d: 'Search your chats', run: (a) => { clear(); const p = document.getElementById('search-results'); if (p) p.style.display = 'block'; const s = document.getElementById('universal-search'); if (s) { s.value = a || ''; s.focus(); s.dispatchEvent(new Event('input', { bubbles: true })); } } },
     { n: 'share', g: 'Zelpophai', i: 'send', d: 'Share or export this chat', run: () => { clear(); click('chat-share-btn'); } },
     { n: 'files', g: 'Zelpophai', i: 'download', d: 'Open your files', login: true, run: () => { clear(); click('files-btn'); } },
+    { n: 'wrapped', g: 'Zelpophai', i: 'gift', d: 'Your year with Zelpophai', login: true, run: () => { clear(); if (window.ZPWrapped) ZPWrapped.open(new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : null); } },
     { n: 'invite', g: 'Zelpophai', i: 'gift', d: 'Invite friends', login: true, run: () => { clear(); click('invite-btn'); } },
     { n: 'feedback', g: 'Zelpophai', i: 'mail', d: 'Send feedback or an idea', run: () => { clear(); if (window.ZPFeedback) ZPFeedback.open('send'); } },
     { n: 'settings', g: 'Zelpophai', i: 'wand', d: 'Open settings', run: () => { clear(); click('settings-btn'); } },

@@ -21,7 +21,10 @@ installation** (folder + extras). Artwork: `build/installerSidebar.bmp`
 ## Release a new version
 1. Bump `version` in `package.json`.
 2. Build: `npm install && npx electron-builder --win --x64 --publish never`
-   (on Linux this needs `wine64` + `wine32:i386`).
+   (on Linux this needs `wine64` + `wine32:i386`). **Without wine** (`signAndEditExecutable: false`) the
+   exe keeps Electron's default icon — so build with `--dir`, put the icon and version info into
+   `dist/win-unpacked/Zelpophai AI.exe` with resedit (icon = `build/icon.ico`, FileDescription/ProductName
+   "Zelpophai AI"), then make the installer with `--prepackaged <copy of win-unpacked>`.
 3. Upload `dist/Zelpophai-Setup.exe`, `dist/Zelpophai-Setup.exe.blockmap` and
    `dist/latest.yml` (in that order — latest.yml last) to
    `POST /api/app/upload?platform=win&name=<file>` with the `X-Upload-Token`

@@ -11,3 +11,4 @@ static/generated/
 *.log
 DEPLOY_PLAN.md
 generated_videos/
+tools/model/data/

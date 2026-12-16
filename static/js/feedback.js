@@ -75,7 +75,7 @@
     if (tab === 'send') drawSend(arg); else if (tab === 'mine') (arg ? drawThread(arg) : drawMine()); else drawIdeas();
   }
   const body = () => el('zfb-body');
-  const staffBar = () => S.cfg.isStaff ? `<a class="zfb-staff" href="/vault#/feedback" target="_blank" rel="noopener">You're staff — <b>open the feedback inbox in the Vault</b> to read and reply →</a>` : '';
+  const staffBar = () => S.cfg.isStaff ? `<a class="zfb-staff" href="/app/vault-auth?to=feedback" target="_blank" rel="noopener">You're staff — <b>open the feedback inbox in the Vault</b> to read and reply →</a>` : '';
 
   /* ───────────────────────── send ───────────────────────── */
   function drawSend(preKind) {

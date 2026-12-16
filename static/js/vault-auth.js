@@ -36,7 +36,7 @@ const VA = {
         let tok = '';
         try { tok = sessionStorage.getItem('zenith_vault_token') || ''; } catch (e) {}
         if (tok) {
-            try { await api('/api/auth/admin/pin-unlock', { method: 'POST' }); window.location.href = '/vault'; return; }
+            try { await api('/api/auth/admin/pin-unlock', { method: 'POST' }); await VA.enterVault(); return; }
             catch (e) { try { sessionStorage.removeItem('zenith_vault_token'); } catch (e2) {} }
         }
 
@@ -44,6 +44,7 @@ const VA = {
         let enabled = false;
         try { enabled = !!(await api('/api/auth/admin/pin-state')).enabled; } catch (e) {}
         this._setMode(enabled ? 'enter' : 'setup');
+        if (/[?&]expired=1/.test(location.search) && $('va-err')) $('va-err').textContent = 'That Vault link has run out. Type your PIN to get a new session token.';
         this._refocus();
         setTimeout(() => this._refocus(), 250);
     },
@@ -164,6 +165,54 @@ const VA = {
         }
     },
 
+    // 26.8.1: no fixed Vault address. After the PIN we ask the server for a one-off session token and open /v/<token>.
+    async enterVault() {
+        if (this._entering) return; this._entering = true;
+        const ov = document.createElement('div');
+        ov.id = 'va-sess';
+        ov.innerHTML = `<style>
+          #va-sess{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(5,6,14,.9);backdrop-filter:blur(8px);color:#e8ecff;font-family:inherit;animation:vsIn .25s ease}
+          @keyframes vsIn{from{opacity:0}}
+          #va-sess .b{width:min(420px,88vw);text-align:center}
+          #va-sess .ring{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;border:3px solid rgba(139,92,246,.25);border-top-color:#8b5cf6;animation:vsSpin .8s linear infinite}
+          #va-sess.ok .ring{animation:none;border-color:#22c55e;display:grid;place-items:center}
+          #va-sess.ok .ring::after{content:'';width:20px;height:11px;border-left:3px solid #22c55e;border-bottom:3px solid #22c55e;transform:rotate(-45deg) translate(2px,-3px)}
+          @keyframes vsSpin{to{transform:rotate(360deg)}}
+          #va-sess b{display:block;font-size:19px;letter-spacing:.01em}
+          #va-sess .tok{margin-top:12px;font:600 13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#a5b4fc;letter-spacing:.06em;min-height:18px;word-break:break-all;opacity:.85}
+          #va-sess .bar{margin:16px auto 0;height:3px;width:220px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+          #va-sess .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8b5cf6,#22d3ee);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+          #va-sess .err{color:#fca5a5;margin-top:12px;font-size:14px}</style>
+          <div class="b" role="status" aria-live="polite"><div class="ring"></div><b id="va-sess-t">Creating your session token…</b><div class="tok" id="va-sess-k"></div><div class="bar"><i id="va-sess-bar"></i></div><div class="err" id="va-sess-e"></div></div>`;
+        document.body.appendChild(ov);
+        requestAnimationFrame(() => { const b = document.getElementById('va-sess-bar'); if (b) b.style.width = '70%'; });
+        // a scramble of characters while we wait, so it looks like the token being made
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_';
+        const k = document.getElementById('va-sess-k');
+        const scr = setInterval(() => { let t = ''; for (let i = 0; i < 32; i++) t += chars[Math.floor(Math.random() * chars.length)]; k.textContent = t; }, 60);
+        const t0 = Date.now();
+        try {
+            let tok = ''; try { tok = sessionStorage.getItem('zenith_vault_token') || ''; } catch (e) {}
+            const r = await fetch('/api/vault/session', { method: 'POST', credentials: 'same-origin', headers: { 'X-Vault-Token': tok } });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.path) throw new Error(d.detail || 'Could not create a session token');
+            await new Promise((res) => setTimeout(res, Math.max(0, 1100 - (Date.now() - t0))));
+            clearInterval(scr);
+            const real = d.path.split('/').pop();
+            k.textContent = real.slice(0, 6) + '•'.repeat(18) + real.slice(-4);     // never shown in full
+            ov.classList.add('ok');
+            document.getElementById('va-sess-t').textContent = 'Session token ready — opening the Vault';
+            document.getElementById('va-sess-bar').style.width = '100%';
+            const to = (new URLSearchParams(location.search).get('to') || '').replace(/[^a-z0-9_/-]/gi, '');
+            setTimeout(() => window.location.replace(d.path + (to ? '#/' + to : '')), 450);
+        } catch (e) {
+            clearInterval(scr); k.textContent = '';
+            document.getElementById('va-sess-t').textContent = 'Couldn\'t open the Vault';
+            document.getElementById('va-sess-e').textContent = (e.message || '') + ' — reload this page to try again.';
+            this._entering = false;
+        }
+    },
+
     // right PIN: the dots flash green, a burst of light, and the card fades through to the Vault
     _unlocked() {
         if (this._done) return;
@@ -177,7 +226,7 @@ const VA = {
         // /vault, which shows the same frame and fades into the dashboard once the token checks out.
         const u = this._user || {};
         let went = false;
-        const go = () => { if (went) return; went = true; try { sessionStorage.setItem('zv_arrive', JSON.stringify({ n: u.username || '', r: u.role === 'owner' ? 'OWNER' : 'ADMIN' })); } catch (e) {} window.location.replace('/vault'); };
+        const go = () => { if (went) return; went = true; try { sessionStorage.setItem('zv_arrive', JSON.stringify({ n: u.username || '', r: u.role === 'owner' ? 'OWNER' : 'ADMIN' })); } catch (e) {} VA.enterVault(); };
         if (window.VaultCutscene) {
             // let the stars rush outwards and the card fly away for a moment, then dissolve into the film
             setTimeout(() => VaultCutscene.play({ name: u.username, role: u.role === 'owner' ? 'OWNER' : 'ADMIN', hold: true }).then(go, go), 180);

@@ -1,5 +1,8 @@
 ﻿# Changelog
 
+## 26.8.1
+- The Vault has no fixed address: after the PIN a session token is created ("Creating your session token…") and the Vault opens at /v/<token>, tied to that person, 12-hour expiry, discarded on leaving. /vault now returns 404.
+
 ## 26.8.0
 - Ads for Guest and Free users: a "Sponsored" card under some replies, matched to the question by keyword on our server (no chat text leaves Zelpophai), at most one every 3 replies, never on sensitive topics. Fallbacks: affiliate shop link, then Google AdSense (non-personalised).
 - "Watch a short ad · +10 messages" in the limit popup (15 s, 3 a day, Owner's own campaigns only).

@@ -39,6 +39,13 @@
   // 26.7.7: the dashboard eases in (from a soft blur) as the film's last frame dissolves towards you
   function enterDash() { const z = $('zv'); if (!z) return; z.classList.remove('zv-enter'); void z.offsetWidth; z.classList.add('zv-enter'); setTimeout(() => z.classList.remove('zv-enter'), 1400); }
   window.addEventListener('vault-cine-exit', enterDash);
+  // 26.8.1: going back to Zelpophai throws this Vault address (/v/<token>) away; the next visit makes a new one.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href="/app"]');
+    if (!a || !/^\/v\//.test(location.pathname)) return;
+    try { navigator.sendBeacon('/api/vault/session/end', new Blob([JSON.stringify({ token: location.pathname.split('/')[2] || '' })], { type: 'application/json' })); } catch (err) {}
+  }, true);
+
   function lock() {
     if (unlockWait) return unlockWait;
     arrival(false);

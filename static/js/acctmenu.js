@@ -76,7 +76,7 @@
         persona: () => window.ZPPersona && window.ZPPersona.open(), memory: () => { if (typeof Memory !== 'undefined') Memory.open(); },
         plans: () => { if (typeof Billing !== 'undefined' && Billing.showUpgrade) Billing.showUpgrade('Plans'); },
         invite: () => window.ZPInvite && window.ZPInvite.open(), feedback: () => window.ZPFeedback && window.ZPFeedback.open(),
-        news: () => window.open('/whats-new', '_blank', 'noopener'), wrapped: () => window.ZPWrapped && window.ZPWrapped.open(new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : null), keys: () => Settings.open('chat'), vault: () => { location.href = '/vault'; },
+        news: () => window.open('/whats-new', '_blank', 'noopener'), wrapped: () => window.ZPWrapped && window.ZPWrapped.open(new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : null), keys: () => Settings.open('chat'), vault: () => { try { sessionStorage.removeItem('zenith_vault_token'); } catch (e) {} location.href = '/app/vault-auth'; },
         logout: () => document.getElementById('logout-btn').click(),
         outall: async () => { if (!(await showConfirm('Sign out your other devices?', 'Phones, tablets and other browsers will need to log in again. You stay signed in here.', false))) return; try { await api('/api/auth/logout-all', { method: 'POST' }); showToast('Other devices signed out', 'success'); } catch (err) { showToast(err.message, 'error'); } },
       };

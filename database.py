@@ -802,6 +802,18 @@ class AdCampaign(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
+class VaultSession(Base):
+    """26.8.1: the Vault has no fixed address any more. After the PIN, a one-off session token is made and the
+    Vault opens at /v/<token>. It only works for the person it was made for, and runs out after a while."""
+    __tablename__ = "vault_sessions"
+    token = Column(String(64), primary_key=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    expires_at = Column(DateTime, nullable=False)
+    last_used = Column(DateTime, nullable=True)
+    ip = Column(String(64), default="")
+
+
 class LivePage(Base):
     """A working page Zelpophai built in a chat (a calculator, quiz, game,
     chart…) that its owner chose to share with a link.

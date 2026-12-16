@@ -1825,6 +1825,7 @@ const Chat = {
     _handleStreamMeta(parsed, bubble, state) {
         if (parsed.message_id && bubble && bubble.parentElement) bubble.parentElement.dataset.mid = parsed.message_id;
         if (parsed.message_id) { (this._myAnswers = this._myAnswers || new Set()).add(parsed.message_id); this._groupLast = Math.max(this._groupLast || 0, parsed.message_id); }
+        if (parsed.message_id && window.ZPAds && bubble && bubble.parentElement) { const w = bubble.parentElement, cid = this.activeId, mid = parsed.message_id; setTimeout(() => window.ZPAds.afterReply(w, cid, mid), 400); }
         (parsed.video_jobs || []).forEach(job => {
             if (!job || !job.id || this._videoTimers[job.id]) return;
             const vb = this.appendMessage('assistant', '', true);

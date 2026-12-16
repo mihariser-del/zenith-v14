@@ -781,6 +781,27 @@ class ScheduledJob(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
+class AdCampaign(Base):
+    """An ad Zelpophai shows to Guest and Free users (26.8): a card under a reply when it matches what the person
+    asked about, and/or a short "watch an ad for more messages" spot. Sold directly by the Owner."""
+    __tablename__ = "ad_campaigns"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    advertiser = Column(String(80), default="")
+    title = Column(String(90), nullable=False)
+    body = Column(String(240), default="")
+    cta = Column(String(30), default="Learn more")
+    link = Column(String(500), nullable=False)
+    image_url = Column(String(500), default="")
+    keywords = Column(Text, default="")          # comma-separated words or phrases ("pc setup, gaming chair")
+    placement = Column(String(10), default="both")   # card | reward | both
+    active = Column(Boolean, default=True)
+    ends_at = Column(DateTime, nullable=True)
+    impressions = Column(Integer, default=0)
+    clicks = Column(Integer, default=0)
+    rewards = Column(Integer, default=0)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
 class LivePage(Base):
     """A working page Zelpophai built in a chat (a calculator, quiz, game,
     chart…) that its owner chose to share with a link.

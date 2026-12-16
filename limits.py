@@ -188,6 +188,12 @@ async def check_limit(user: User, db: AsyncSession, action: str):
         return True
 
     limit = nums.get(key)
+    if limit is not None and key == "messages" and limit > 0:
+        try:   # 26.8: +10 messages for each ad they chose to watch today
+            from ads import bonus_messages
+            limit += await bonus_messages(db, user.id)
+        except Exception:
+            pass
     if limit is not None:
         if limit <= 0:
             raise HTTPException(status_code=403, detail=_blocked_msg(key, is_guest), headers={"X-Limit": key})

@@ -47,10 +47,11 @@ from audit import router as audit_router
 REFERRAL_REQUIRED = 5  # referrals needed for Pro reward
 REFERRAL_PRO_DAYS = 3  # days of Pro granted per reward
 
-VERSION = "26.7.31"
+VERSION = "26.8.0"
 
 # User-facing changelog: what actually matters to normal users (benefits, no internals).
 USER_CHANGELOG = [
+    "26.8.0 Ads on the Guest and Free plans: now and then a labelled \"Sponsored\" card shows under a reply, picked to match what you asked about (ask about a PC setup, see a PC setup ad). Your chats are never sent to advertisers, and there are no ads on sensitive topics. Ran out of messages? Watch a short 15-second ad for +10 more (up to 3 times a day). Pro, Ultimate and Friends never see ads.",
     "26.7.31 Mini now opens apps only from the Start menu or from files (File Explorer, or a program it found on your PC). The Run box (Win+R), Command Prompt, PowerShell and Windows Terminal are blocked — if Mini tries them the step is refused and it's told to use the Start menu instead.",
     "26.7.30 Mini switches between apps properly now (Windows app 1.7.1): bringing a window to the front uses a much stronger method and Mini checks it really worked, so it no longer thinks Notepad is in front when it isn't, wanders around minimising windows, or types into the wrong app. It can also tell when an app is on another virtual desktop. Fixed: typing a name into the Run box (e.g. notepad) then Enter no longer breaks.",
     "26.7.29 Mini is much faster at writing: longer text and lists are now put in all at once (pasted in exactly, then whatever you had copied is put back) instead of typed line by line — so \"open Notepad and write a to-do list\" takes about 3 steps instead of 20+, with no missing letters. It also does more per step and stops re-checking things that already look right.",
@@ -253,6 +254,7 @@ USER_CHANGELOG = [
 # Staff/admin changelog: current + technical notes (owners & admins see these too).
 STAFF_CHANGELOG = [
     *USER_CHANGELOG,
+    "26.8.0 Owner: new Vault → System → Ads page. Turn ads on/off, add your AdSense publisher + ad unit IDs, an optional affiliate shop link, and your own campaigns (headline, text, link, picture, keywords). Campaigns are matched to questions by keyword on our server; AdSense is the fallback (non-personalised). Watch-for-messages uses your own campaigns only (Google forbids rewarding people for its ads). /ads.txt is generated from your publisher ID.",
     "26.7.31 Owner: desktop 1.7.2 — 1.7.0/1.7.1 shipped with Electron's default icon (the resedit icon step was skipped because builds run without wine); 1.7.2 restores the Z icon + version info in Zelpophai AI.exe (Start menu, taskbar, desktop shortcut). README documents the --dir → resedit → --prepackaged build.",
     "26.7.31 Owner: miniagent BLOCKED_KEYS (win+r, win+x, ctrl+shift+enter), BLOCKED_APP (cmd, command prompt, powershell, pwsh, terminal, wt, run) for launch and run_file; refused steps returned as res.blocked and fed back into the step notes (also on the retry path); prompt: only launch / Start menu / File Explorer / find_file+run_file, Downloads via win+e.",
     "26.7.30 Owner: desktop 1.7.1 FOCUS_PS rewritten in C#: EnumWindows (all top-level windows, not just MainWindowHandle; skips tool/owned windows; DWM cloaked = other virtual desktop), Front() = AttachThreadInput to foreground + target threads, BringWindowToTop/SetForegroundWindow/SwitchToThisWindow, then minimise+restore fallback, returns GetForegroundWindow()==h; notes say confirmed / taskbar / other desktop; focus action throws if not confirmed. mini.js: single line ending in \\n → type then Enter (was pasted with the newline). From the 46-step test recording: ~25 steps were lost to unconfirmed focus.",
@@ -465,6 +467,8 @@ app = FastAPI(title="Zelpophai AI", version=VERSION, lifespan=lifespan,
               openapi_url="/openapi.json" if _API_DOCS else None)
 
 app.include_router(auth_router)
+from ads import router as ads_router
+app.include_router(ads_router)   # 26.8: ads for Guest and Free users
 from wrapped import router as wrapped_router
 app.include_router(wrapped_router)   # 26.7.21: your year with Zelpophai
 from groupchats import router as groupchats_router

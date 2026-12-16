@@ -1,4 +1,4 @@
-﻿const CACHE = 'zenith-v133';
+﻿const CACHE = 'zenith-v134';
 const URLS = [
   '/',
   '/app',
@@ -37,6 +37,7 @@ const URLS = [
   '/static/js/api.js',
   '/static/js/app.js',
   '/static/js/auth.js',
+  '/static/js/ads.js',
   '/static/js/chat.js',
   '/static/js/settings.js',
   '/static/js/confirm.js',

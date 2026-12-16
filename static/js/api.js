@@ -200,7 +200,7 @@ function showLimitPopup(detail) {
         title: isGuest ? 'You\'ve reached the guest limit' : 'You\'ve reached today\'s limit',
         text: d,
         countdown: secs ? { seconds: secs, label: 'until you can send again', doneText: 'You\'re good to go' } : null,
-        actions: [main, { label: secs ? 'I\'ll wait' : 'Close', kind: 'link', id: 'limit-popup-close' }],
+        actions: [main].concat(window.ZPAds && window.ZPAds.rewardReady && /message/i.test(d) ? [{ label: 'Watch a short ad \u00b7 +10 messages', kind: 'ghost', id: 'limit-popup-ad', onClick: () => { setTimeout(() => window.ZPAds.watch(), 50); } }] : []).concat([{ label: secs ? 'I\'ll wait' : 'Close', kind: 'link', id: 'limit-popup-close' }]),
         onClose: () => { window.__limitPopupOpen = false; window.__modalOpen = false; },
     });
     return pop.el;

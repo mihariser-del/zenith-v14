@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 26.8.0
+- Ads for Guest and Free users: a "Sponsored" card under some replies, matched to the question by keyword on our server (no chat text leaves Zelpophai), at most one every 3 replies, never on sensitive topics. Fallbacks: affiliate shop link, then Google AdSense (non-personalised).
+- "Watch a short ad · +10 messages" in the limit popup (15 s, 3 a day, Owner's own campaigns only).
+- Vault → System → Ads page (settings, campaigns, stats). /ads.txt. Privacy policy updated.
+
 ## 26.7.31 — 2026-12-01
 - Mini opens apps only from Start or files; Run box and command lines are rejected.
 

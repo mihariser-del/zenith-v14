@@ -266,6 +266,7 @@
     feedback: '<path d="M21 11.500a8.400 8.400 0 0 1-12.300 7.400L3 21l2.100-5.700A8.400 8.400 0 1 1 21 11.500z"/><path d="M12 7.500l1.200 2.500 2.800.400-2 1.900.500 2.700-2.500-1.300-2.500 1.300.500-2.700-2-1.900 2.800-.400z"/>',
     security: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/>',
     staff: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 12 0v1"/><path d="M19 8l1.5 1.5L23 7"/>',
+    ads: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l2-6 2 6M7.7 13h2.6M14 9v6h1.5a3 3 0 0 0 0-6z"/>',
     limits: '<path d="M4 6h9M17 6h3M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     logs: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
@@ -282,6 +283,7 @@
     { id: 'safety', perm: 'safety_view', label: 'Content safety', grp: 'People', badge: 'safety' },
     { id: 'controls', perm: 'broadcast|global_controls', label: 'Controls & broadcast', grp: 'System' },
     { id: 'limits', label: 'Limits', grp: 'System', owner: true },
+    { id: 'ads', label: 'Ads', grp: 'System', owner: true },
     { id: 'security', label: 'Security & emergency', grp: 'System', owner: true },
     { id: 'staff', label: 'Staff & permissions', grp: 'System', owner: true },
     { id: 'releases', perm: 'manage_releases', label: 'App releases', grp: 'System' },
@@ -322,7 +324,7 @@
       else if (page === 'staff' && arg) await pagePermissions(+arg);
       else await ({ overview: pageOverview, growth: pageGrowth, ai: pageAI, live: pageLive, users: pageUsers, people: pagePeople,
         safety: pageSafety, controls: pageControls, releases: pageReleases, backups: pageBackups, logs: pageLogs,
-        chats: pageChats, security: pageSecurity, staff: pageStaff, settings: pageSettings, limits: pageLimits }[def.id])();
+        chats: pageChats, security: pageSecurity, staff: pageStaff, settings: pageSettings, limits: pageLimits, ads: pageAds }[def.id])();
     } catch (e) {
       $('view').innerHTML = card('Something went wrong', empty('Couldn\'t load this page', e.message) + '<div style="text-align:center"><button class="btn" onclick="location.reload()">Try again</button></div>');
     }
@@ -1489,6 +1491,71 @@
   }
 
   /* ─────────────────────────────── limits ─────────────────────────────── */
+  async function pageAds() {
+    const d = await api('/api/vault/ads');
+    const S = d.settings || {};
+    const on = S.ads_enabled === 'on';
+    const imps = d.campaigns.reduce((a, c) => a + c.impressions, 0), clicks = d.campaigns.reduce((a, c) => a + c.clicks, 0);
+    const rewards = d.campaigns.reduce((a, c) => a + c.rewards, 0);
+    const field = (id, label, val, ph, note, type) => `<label class="ad-f"><b>${esc(label)}</b>${note ? `<span class="muted small">${note}</span>` : ''}<input class="input" id="${id}" type="${type || 'text'}" value="${esc(val || '')}" placeholder="${esc(ph || '')}"></label>`;
+    const camp = (c) => `<div class="li ad-li"><div class="grow"><b>${esc(c.title)}</b> ${c.active ? '<span class="tag" style="color:#34d399">Running</span>' : '<span class="tag">Paused</span>'} <span class="tag">${c.placement === 'card' ? 'Under replies' : c.placement === 'reward' ? 'Watch-for-messages' : 'Both'}</span>
+        <div class="muted small">${esc(c.advertiser || 'No advertiser name')} · keywords: ${esc(c.keywords || '—')}${c.ends_at ? ' · ends ' + esc(c.ends_at) : ''}</div>
+        <div class="small">${fmt.n(c.impressions)} shown · ${fmt.n(c.clicks)} clicks (${c.ctr}%) · ${fmt.n(c.rewards)} watched for messages</div></div>
+        <button class="btn sm" data-edit="${c.id}">Edit</button><button class="btn sm" data-del="${c.id}">Delete</button></div>`;
+    $('view').innerHTML = `<div class="fade">
+      <style>.ad-f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}.ad-g{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:700px){.ad-g{grid-template-columns:1fr}}.ad-li{display:flex;gap:8px;align-items:center}</style>
+      <div class="grid g4">
+        ${kpi('Ads are', on ? 'On' : 'Off', undefined, on ? '#34d399' : '#8b95b2', null, { note: `${fmt.n(d.viewers)} Guest & Free accounts see them` })}
+        ${kpi('Times shown', fmt.n(imps), undefined, '#6d7cff')}
+        ${kpi('Clicks', fmt.n(clicks + d.shop_clicks), undefined, '#f472b6', null, { note: `${fmt.n(d.shop_clicks)} on shop links` })}
+        ${kpi('Watched for messages', fmt.n(rewards), undefined, '#facc15')}
+      </div>
+      ${card('How ads work', `<p class="muted small" style="margin-top:-6px">Only <b>Guests and Free</b> users see ads — never Pro, Ultimate, Friends or staff. At most one ad every ${d.rules.every} replies, and never on sensitive topics (health, money worries, self-harm, school-age safety, etc.).<br>
+        Under a reply we first show <b>your own campaign</b> whose keywords match the question (matched here on our server — chats are never sent to advertisers). If none fits and the question is about buying something, we show a <b>shop link</b>. Otherwise a <b>Google AdSense</b> ad, if you've set it up.<br>
+        When someone runs out of messages they can <b>watch one of your campaigns for ${d.rules.reward_seconds}s to get +${d.rules.reward_messages} messages</b> (up to ${d.rules.rewards_per_day} times a day). Google doesn't allow rewarding people for its ads, so this only uses your own campaigns.</p>`).replace('class="card fade"', 'class="card fade mt"')}
+      ${card('Settings', `<div class="ctrl" style="padding-top:0"><div class="grow"><b>Show ads</b><span class="muted small">Turn everything on or off at once.</span></div><button class="btn sm${on ? '' : ' pri'}" id="ad-tog">${on ? 'Turn off' : 'Turn on'}</button></div>
+        <div class="ad-g">
+          ${field('ad-client', 'AdSense publisher ID', S.ads_adsense_client, 'ca-pub-1234567890123456', 'From AdSense → Account → Settings. Leave empty for no Google ads.')}
+          ${field('ad-slot', 'AdSense ad unit (slot) ID', S.ads_adsense_slot, '1234567890', 'From AdSense → Ads → By ad unit → In-feed.')}
+          ${field('ad-shop', 'Shop link (optional)', S.ads_shop_url, 'https://www.jumia.co.ke/catalog/?q={q}&your-affiliate-id', 'An affiliate search link. <b>{q}</b> is replaced with what they were looking for.')}
+          ${field('ad-shopname', 'Shop name', S.ads_shop_name, 'Jumia')}
+        </div><button class="btn pri" id="ad-save-s">Save settings</button>`).replace('class="card fade"', 'class="card fade mt"')}
+      ${card('Your campaigns', `${d.campaigns.length ? `<div class="list">${d.campaigns.map(camp).join('')}</div>` : '<p class="muted">No campaigns yet. Add one for each advertiser (or for your own promos) — the keywords decide which questions it shows under.</p>'}`, '<button class="btn sm pri" id="ad-new">New campaign</button>').replace('class="card fade"', 'class="card fade mt"')}
+      <div id="ad-form"></div></div>`;
+    $('ad-tog').onclick = async () => { try { await api('/api/vault/ads/settings', { method: 'POST', body: { ...S, ads_enabled: on ? 'off' : 'on' } }); toast(on ? 'Ads are off' : 'Ads are on'); route(); } catch (e) { toast(e.message, true); } };
+    $('ad-save-s').onclick = async () => {
+      try { await api('/api/vault/ads/settings', { method: 'POST', body: { ads_enabled: S.ads_enabled || 'off', ads_adsense_client: $('ad-client').value.trim(), ads_adsense_slot: $('ad-slot').value.trim(), ads_shop_url: $('ad-shop').value.trim(), ads_shop_name: $('ad-shopname').value.trim() } }); toast('Ad settings saved'); route(); } catch (e) { toast(e.message, true); }
+    };
+    const form = (c) => {
+      c = c || { id: 0, placement: 'both', active: true, cta: 'Learn more' };
+      $('ad-form').innerHTML = card(c.id ? 'Edit campaign' : 'New campaign', `<div class="ad-g">
+        ${field('cf-adv', 'Advertiser', c.advertiser, 'Acme Gaming')}
+        ${field('cf-title', 'Headline', c.title, 'Build your dream PC setup')}
+        ${field('cf-body', 'Text', c.body, 'RGB desks, chairs and monitors — 10% off this week.')}
+        ${field('cf-cta', 'Button text', c.cta, 'Shop now')}
+        ${field('cf-link', 'Link (https://…)', c.link, 'https://example.com/pc-setups')}
+        ${field('cf-img', 'Picture link (optional)', c.image_url, 'https://example.com/banner.jpg')}
+        ${field('cf-kw', 'Keywords', c.keywords, 'pc setup, gaming chair, monitor, desk setup', 'Comma-separated topics. The ad shows under replies to questions about these.')}
+        ${field('cf-end', 'Ends on (optional)', c.ends_at, '', '', 'date')}
+        <label class="ad-f"><b>Where it shows</b><select class="input" id="cf-pl"><option value="both">Under replies + watch-for-messages</option><option value="card">Only under replies</option><option value="reward">Only watch-for-messages</option></select></label>
+        <label class="ad-f"><b>Status</b><select class="input" id="cf-act"><option value="1">Running</option><option value="0">Paused</option></select></label>
+      </div><button class="btn pri" id="cf-save">${c.id ? 'Save campaign' : 'Add campaign'}</button> <button class="btn" id="cf-cancel">Cancel</button>`).replace('class="card fade"', 'class="card fade mt"');
+      $('cf-pl').value = c.placement; $('cf-act').value = c.active ? '1' : '0';
+      $('cf-cancel').onclick = () => { $('ad-form').innerHTML = ''; };
+      $('cf-save').onclick = async () => {
+        const body = { id: c.id, advertiser: $('cf-adv').value.trim(), title: $('cf-title').value.trim(), body: $('cf-body').value.trim(), cta: $('cf-cta').value.trim() || 'Learn more', link: $('cf-link').value.trim(), image_url: $('cf-img').value.trim(), keywords: $('cf-kw').value.trim(), placement: $('cf-pl').value, active: $('cf-act').value === '1', ends_at: $('cf-end').value };
+        try { await api('/api/vault/ads', { method: 'POST', body }); toast('Campaign saved'); route(); } catch (e) { toast(e.message, true); }
+      };
+      $('ad-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    $('ad-new').onclick = () => form();
+    $('view').querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => form(d.campaigns.find((c) => c.id === +b.dataset.edit)));
+    $('view').querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
+      if (!(await confirmBox('Delete this campaign?', 'It stops showing straight away and its numbers are removed.', 'Delete'))) return;
+      try { await api('/api/vault/ads/' + b.dataset.del, { method: 'DELETE' }); toast('Campaign deleted'); route(); } catch (e) { toast(e.message, true); }
+    });
+  }
+
   async function pageLimits() {
     const d = await api('/api/vault/limits');
     const V = JSON.parse(JSON.stringify(d.values));
